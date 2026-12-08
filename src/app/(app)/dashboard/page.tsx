@@ -14,6 +14,15 @@ import { SkyScene } from "@/components/dashboard/sky-scene";
 import { AssistantMark } from "@/components/dashboard/assistant-mark";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RollingNumber } from "@/components/ui/rolling-number";
+import { cn } from "@/lib/utils";
+import { adventLine, seasonFor } from "@/components/seasonal/december/season";
+import {
+  BrassStar,
+  DecemberHeaderArt,
+  DecemberRule,
+} from "@/components/seasonal/december/header-art";
+import { DecemberBottomScene } from "@/components/seasonal/december/bottom-scene";
+import { DecemberEmptyState } from "@/components/seasonal/december/empty-state";
 import { TaskExamples } from "@/components/dashboard/task-examples";
 import { exampleLanguage, taskExamples } from "@/features/onboarding/examples";
 import { DueNotificationsToast } from "@/components/notifications/due-notifications-toast";
@@ -65,7 +74,14 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   const timezone = user?.timezone ?? "UTC";
   const now = zonedNow(timezone);
-  const dateLine = formatDateInZone(now.toJSDate(), timezone, "cccc, LLLL d");
+  // DECEMBER_EDITION_SPEC.md §5 — Home's header and bottom in the edition.
+  const december = seasonFor(user) === "december";
+  const dateLine = formatDateInZone(
+    now.toJSDate(),
+    timezone,
+    december ? "ccc, d LLLL" : "cccc, LLLL d",
+  );
+  const advent = december ? adventLine(new Date(), timezone) : null;
   const timeOfDay = getTimeOfDay(now.hour);
   const greetingName = displayName(user?.name, user?.email);
 
@@ -152,18 +168,28 @@ export default async function DashboardPage() {
     now,
     habitsLeft: daily?.items.filter((item) => !item.met).length ?? 0,
     seed: user?.id ?? "",
+    december,
   };
 
   return (
     <div className="flex flex-col gap-[30px]">
       <DueNotificationsToast notifications={dueNotifications} />
 
-      <div className="relative flex min-h-[150px] flex-col gap-[5px]">
+      <div
+        className={cn(
+          "relative flex min-h-[150px] flex-col gap-[5px]",
+          december && "pt-16 md:pt-10",
+        )}
+      >
         <AtmosphereBackground />
-        <SkyScene timeOfDay={timeOfDay} />
+        {december ? <DecemberHeaderArt /> : <SkyScene timeOfDay={timeOfDay} />}
 
         <div className="relative flex items-center gap-[9px]">
-          <AssistantMark tone="personal" />
+          {december ? (
+            <BrassStar size={14} />
+          ) : (
+            <AssistantMark tone="personal" />
+          )}
           <span className="text-text-secondary text-[15px]">
             {greetingName ? GREETINGS[timeOfDay] : "Your day"}
           </span>
@@ -173,16 +199,27 @@ export default async function DashboardPage() {
         <p className="font-display relative text-[56px] leading-[1.02] font-light tracking-[-0.015em]">
           {greetingName ?? GREETINGS[timeOfDay].replace(/,$/, "")}
         </p>
-        <div className="relative mt-2.5 flex flex-wrap items-center gap-2.5">
+        {december && <DecemberRule />}
+        {/* December: no "·" between the parts, each kept whole (spec §5.1). */}
+        <div
+          className={cn(
+            "relative mt-2.5 flex flex-wrap items-center",
+            december ? "gap-x-[18px] gap-y-1.5 *:whitespace-nowrap" : "gap-2.5",
+          )}
+        >
           <span className="text-text-secondary text-sm">{dateLine}</span>
-          <span className="bg-border-medium rounded-pill size-[3px]" />
+          {!december && (
+            <span className="bg-border-medium rounded-pill size-[3px]" />
+          )}
           <span className="text-text-secondary text-sm">
             <RollingNumber value={openCount} /> thing
             {openCount === 1 ? "" : "s"} today
           </span>
           {overdueTasks.length > 0 && (
             <>
-              <span className="bg-border-medium rounded-pill size-[3px]" />
+              {!december && (
+                <span className="bg-border-medium rounded-pill size-[3px]" />
+              )}
               <a
                 href="#overdue"
                 className="text-overdue-ink border-home-overdue-underline border-b text-sm"
@@ -192,6 +229,11 @@ export default async function DashboardPage() {
             </>
           )}
         </div>
+        {advent && (
+          <p className="font-display relative mt-0.5 text-[17px] text-(--x-brass-text) italic">
+            {advent}
+          </p>
+        )}
       </div>
 
       {/* backlog.md (2026-10-07) — the assistant first, right under the
@@ -223,12 +265,23 @@ export default async function DashboardPage() {
 
       {isEmpty ? (
         <>
-          <EmptyState
-            title="Nothing planned yet."
-            body="A quiet day. Enjoy it."
-            ctaLabel="Add a task"
-            ctaHref="/tasks/new"
-          />
+          {december ? (
+            <DecemberEmptyState
+              title={
+                timeOfDay === "evening" || timeOfDay === "night"
+                  ? "Nothing planned for tonight."
+                  : "Nothing planned for today."
+              }
+              ctaHref="/tasks/new"
+            />
+          ) : (
+            <EmptyState
+              title="Nothing planned yet."
+              body="A quiet day. Enjoy it."
+              ctaLabel="Add a task"
+              ctaHref="/tasks/new"
+            />
+          )}
           <TaskExamples
             examples={taskExamples(
               exampleLanguage((await headers()).get("accept-language")),
@@ -262,6 +315,9 @@ export default async function DashboardPage() {
           </GroupedRows>
         </div>
       )}
+
+      {/* DECEMBER_EDITION_SPEC.md §5.4 — the still life, phone only. */}
+      {december && <DecemberBottomScene dark={!isEmpty} />}
     </div>
   );
 }

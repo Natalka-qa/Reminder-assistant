@@ -70,6 +70,9 @@ model User {
   // follows the device, LIGHT / DARK are fixed. Kept here so a new device
   // gets the same; next-themes applies it before the first paint.
   theme Theme @default(SYSTEM)
+  // DECEMBER_EDITION_SPEC.md §2 — the seasonal layer, 1 Dec – 6 Jan; on
+  // unless switched off in Settings → Appearance. Never changes the theme.
+  decemberEdition Boolean @default(true)
 
   habitReminderMinutes Int?
   habitReminderSentOn  String?

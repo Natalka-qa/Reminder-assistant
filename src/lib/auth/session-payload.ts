@@ -8,6 +8,7 @@ type SessionUser = {
   timezone: string;
   onboardedAt?: Date | null;
   theme?: "SYSTEM" | "LIGHT" | "DARK";
+  decemberEdition?: boolean;
 };
 
 /**
@@ -35,6 +36,8 @@ export function toSessionPayload(
       onboarded: Boolean(user.onboardedAt),
       // sprint-23-tasks.md S23-03 — Appearance, so a new device gets it.
       theme: user.theme ?? "SYSTEM",
+      // DECEMBER_EDITION_SPEC.md §2 — the seasonal layer, on by default.
+      decemberEdition: user.decemberEdition ?? true,
     },
   };
 }

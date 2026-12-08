@@ -190,6 +190,10 @@ export const userService = {
     return userRepository.updateTheme(userId, theme);
   },
 
+  setDecemberEdition(userId: string, on: boolean) {
+    return userRepository.updateDecemberEdition(userId, on);
+  },
+
   getReminderPreferences(userId: string): Promise<ReminderPreferences | null> {
     return userRepository.findReminderPreferences(userId);
   },

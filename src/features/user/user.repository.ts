@@ -68,6 +68,10 @@ export const userRepository = {
     return prisma.user.update({ where: { id }, data: { theme } });
   },
 
+  updateDecemberEdition(id: string, decemberEdition: boolean) {
+    return prisma.user.update({ where: { id }, data: { decemberEdition } });
+  },
+
   updateTelegramSummary(id: string, minutes: number | null) {
     return prisma.user.update({
       where: { id },

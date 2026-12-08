@@ -991,3 +991,369 @@
 .roll-out-down {
   animation: rollOutDown var(--dur-3) var(--ease-out) forwards;
 }
+
+/* ── December edition ─────────────────────────────────────────────────
+   DECEMBER_EDITION_SPEC.md — a seasonal layer on <html data-season=
+   "december"> (root layout), on top of Light and Dark, 1 Dec – 6 Jan.
+   It overrides the existing tokens, so components stay as they are; with
+   the attribute off the UI is unchanged. Values: the spec's table (§3),
+   the rest from the prototype's xmasMap() (reds → burgundy, blues → forest,
+   light neutrals → linen, darks → pine), with a few greys darkened back
+   to the contrast they had. Remove with components/seasonal/december/
+   and public/seasonal/december/. */
+[data-season="december"]:not(.dark) {
+  --background: #f1e8dc;
+  --border: #e2d6bf;
+  --input: #e2d6bf;
+  --ring: #b3858b;
+  --surface: #fbf8f1;
+  --text-primary: #232a25;
+  --text-secondary: #56665b;
+  --text-tertiary: #526056;
+  --border-soft: #efe8da;
+  --border-medium: #d5c7a8;
+  --separator: #eae2cf;
+  --burgundy: #6b303a;
+  --burgundy-hover: #55242d;
+  --burgundy-tint: #f3ede2;
+  --soft-blue: #c4d5ca;
+  --calendar-dot-selected: #dfc8cb;
+  --blue-tint: #eaf0ec;
+  --blue-tint-border: #dde6e0;
+  --blue-ring-border: #cfdcd3;
+  --chip-selected-bg: #dfe8e2;
+  --chip-selected-text: #364b3d;
+  --blue-ink: #3f5847;
+  --blue-ink-title: #3c5243;
+  --blue-ink-body: #4b6855;
+  --rose-gold: #b3858b;
+  --rose-tint: #f4e3e6;
+  --rose-tint-border: #e0d0d2;
+  --rose-tint-text: #57665c;
+  --rose-tint-label: #56665b;
+  --overdue-ink: #7e3540;
+  --overdue-card-border: #e2cace;
+  --skeleton: #ede5d5;
+  --placeholder-text: #a49579;
+  --accent-line: #6b303a;
+  --accent-text: #6b303a;
+  --accent-text-hover: #55242d;
+  --on-accent: #fbf8f1;
+  --overdue-text: #7e3540;
+  --text-muted: #56665b;
+  --chart-neutral: #d3c4a4;
+  --chart-track: #eae2cf;
+  --inverse-bg: #202522;
+  --inverse-text: #fbf8f1;
+  --sky-sun: #ece5d4;
+  --sky-sun-rim: #e5dac5;
+  --sky-orbit: #e5dac5;
+  --sky-orbit-dot: #d6c8a9;
+  --sky-halo: #ebe3d1;
+  --sky-horizon: #e7deca;
+  --sky-dust: #dcd0b5;
+  --sky-dust-faint: #e2d7bf;
+  --sky-moon: #e8edea;
+  --sky-night-orbit: #dde3df;
+  --sky-night-orbit-dot: #c6d0c9;
+  --sky-night-halo: #e6e9e7;
+  --sky-star: #cdd6d0;
+  --sky-star-faint: #d7ded9;
+  --insight-from: #ebf1ed;
+  --insight-mid: #f1ebde;
+  --insight-to: #f1ebdf;
+  --insight-disc: #e5ede8;
+  --insight-line: #d3dfd7;
+  --insight-orbit: #dee7e1;
+  --insight-dot: #c8d7cd;
+  --insight-thread: #d6e1da;
+  --suggestion-ring: #e8decb;
+  --suggestion-ring-inner: #eae2d0;
+  --empty-ring: #eae2cf;
+  --cloud-line: #272e2a;
+  --cloud-card: #ebf1ed;
+  --cloud-card-ink: #3f5847;
+  --cloud-rule: #e8dfcb;
+  --cloud-check: #d5c7a8;
+  --cloud-check-faint: #e1d5bd;
+  --priority-critical-border: #d1b6ba;
+  --priority-high-text: #56665b;
+  --priority-high-border: #dbc9cb;
+  --priority-normal-text: #3f5847;
+  --home-insight-border: #dee5e0;
+  --home-insight-eyebrow: #718e7b;
+  --home-muted-rose: #56665b;
+  --home-overdue-dot-bg: #b46b75;
+  --home-overdue-dot-border: #a35d67;
+  --home-dot-idle-border: #d8caac;
+  --home-divider-soft: #ede5d5;
+  --home-overdue-underline: #ddbec2;
+  --home-timeline-hover: #f1ebde;
+  --home-timeline-rail: #e6dcc7;
+  --home-timeline-end-dot-border: #e3d8c1;
+  --home-badge-bg: #f0dcdf;
+  --home-blush: #f2e0e3;
+  --home-blush-border: #e8c9cd;
+  --home-sage: #f3eee3;
+  --home-sage-border: #eae2cf;
+  --home-mark-personal-ring: #bc8f95;
+  --home-mark-insight-ring: #95b29f;
+  --home-mark-insight-core: #3c5243;
+  --home-mark-suggestion-ring: #baa77d;
+  --home-mark-suggestion-core: #515f56;
+  --home-quiet-title: #343e37;
+  --home-quiet-meta: #5d6d62;
+  --tasks-conflict-text: #56665b;
+  --tasks-muted: #a49579;
+  --tasks-dot: #c6b48e;
+  --tasks-marker-normal: #ddd1b7;
+  --tasks-row-divider: #ede6d6;
+  --tasks-critical-row: #f3e5e7;
+  --tasks-hover: #f0eadc;
+  --tasks-menu-hover: #f4efe4;
+  --tasks-conflict-dot: #c18f95;
+  --tasks-done-strike: #889a8e;
+  --calendar-column-rule: #f1ebdf;
+  --calendar-selected-column: #fbf8f1;
+  --calendar-busy-line: #d8cbad;
+  --calendar-flexible-bg: #fbf8f1;
+  --calendar-accent-fixed: #788c7e;
+  --calendar-google-busy-hatch: #e5dbc6;
+  --calendar-google-busy-strip: #b49f73;
+  --newtask-hairline: #ede5d5;
+  --newtask-input-rule: #e0d4bb;
+  --newtask-control-hover: #f2ece0;
+  --newtask-choice-selected: #f3e6e8;
+  --newtask-muted-burgundy: #d1c1a0;
+  --card: #fbf8f1;
+  --popover: #fbf8f1;
+  --foreground: #232a25;
+  --card-foreground: #232a25;
+  --popover-foreground: #232a25;
+  /* Seasonal-only tokens (spec §3); read by components/seasonal/december. */
+  --x-brass: #ae9465;
+  --x-brass-text: #7a6438;
+  --x-burg: #6b303a;
+  --x-ink: #2e3830;
+  --x-flame: #d8a956;
+  --x-glow: #e7be73;
+  --x-card: #fbf8f1;
+  --x-line: #e2d6bf;
+  --x-line-faint: #ae946555;
+  --x-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.35 0 0 0 0 0.24 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.dark[data-season="december"] {
+  --background: #151d18;
+  --foreground: #ece6da;
+  --card: #202c24;
+  --card-foreground: #eee7d9;
+  --popover: #202c24;
+  --popover-foreground: #ece6da;
+  --primary: #ece6da;
+  --primary-foreground: #151d18;
+  --secondary: #243229;
+  --secondary-foreground: #ece6da;
+  --muted: #243229;
+  --muted-foreground: #979d91;
+  --accent: #243229;
+  --accent-foreground: #ece6da;
+  --destructive: #d39297;
+  --border: #3a4a3f;
+  --input: #3a4a3f;
+  --ring: #5d6357;
+  --chart-1: #455f4e;
+  --chart-2: #5e6458;
+  --chart-3: #808778;
+  --chart-4: #baa479;
+  --chart-5: #c8b795;
+  --sidebar: #1c2720;
+  --sidebar-foreground: #ece6da;
+  --sidebar-primary: #844148;
+  --sidebar-primary-foreground: #f3efe7;
+  --sidebar-accent: #243229;
+  --sidebar-accent-foreground: #ece6da;
+  --sidebar-border: #2f4135;
+  --sidebar-ring: #5d6357;
+  --surface: #202c24;
+  --text-primary: #eee7d9;
+  --text-secondary: #b9b4a8;
+  --text-tertiary: #a39f94;
+  --border-soft: #26352b;
+  --border-medium: #577963;
+  --separator: #2d3e33;
+  --burgundy: #87434a;
+  --burgundy-hover: #97494f;
+  --burgundy-tint: #243229;
+  --soft-blue: #7b8274;
+  --calendar-dot-selected: #35493b;
+  --blue-tint: #1f2b23;
+  --blue-tint-border: #324538;
+  --blue-ring-border: #3f5747;
+  --chip-selected-bg: #27362c;
+  --chip-selected-text: #ece6da;
+  --blue-ink: #cebe9f;
+  --blue-ink-title: #ece6da;
+  --blue-ink-body: #c8b795;
+  --rose-gold: #5d6357;
+  --rose-tint: #212d25;
+  --rose-tint-border: #35493b;
+  --rose-tint-text: #c7b693;
+  --rose-tint-label: #ccbc9b;
+  --overdue-ink: #d9a2a4;
+  --overdue-card-border: #35493b;
+  --skeleton: #29392f;
+  --placeholder-text: #8e9686;
+  --accent-line: #a4575e;
+  --accent-text: #eee7d9;
+  --accent-text-hover: #ffffff;
+  --on-accent: #f6f0e4;
+  --overdue-text: #d9a2a4;
+  --text-muted: #a39f94;
+  --chart-neutral: #455f4e;
+  --chart-track: #2d3e33;
+  --inverse-bg: #151d18;
+  --inverse-text: #151d18;
+  --priority-critical-border: #35493b;
+  --priority-high-text: #ccbc9b;
+  --priority-high-border: #35493b;
+  --priority-normal-text: #cebe9f;
+  --home-insight-border: #2e4034;
+  --home-insight-eyebrow: #979d91;
+  --home-muted-rose: #c7b693;
+  --home-overdue-dot-bg: #ac5760;
+  --home-overdue-dot-border: #954951;
+  --home-dot-idle-border: #506f5a;
+  --home-divider-soft: #29392f;
+  --home-overdue-underline: #35493b;
+  --home-timeline-hover: #243229;
+  --home-timeline-rail: #324538;
+  --home-timeline-end-dot-border: #364a3d;
+  --home-badge-bg: #243229;
+  --home-blush: #212d25;
+  --home-blush-border: #492428;
+  --home-sage: #202c24;
+  --home-sage-border: #2c3d32;
+  --home-mark-personal-ring: #5d6357;
+  --home-mark-insight-ring: #61675b;
+  --home-mark-insight-core: #cebe9f;
+  --home-mark-suggestion-ring: #63685d;
+  --home-mark-suggestion-core: #cab997;
+  --home-quiet-title: #e2d9c8;
+  --home-quiet-meta: #bfab84;
+  --tasks-conflict-text: #d39297;
+  --tasks-muted: #8e9686;
+  --tasks-dot: #808778;
+  --tasks-marker-normal: #4a6653;
+  --tasks-row-divider: #28382d;
+  --tasks-critical-row: #212d25;
+  --tasks-hover: #243229;
+  --tasks-menu-hover: #1f2b23;
+  --tasks-conflict-dot: #5d6357;
+  --tasks-done-strike: #6a7164;
+  --calendar-column-rule: #243229;
+  --calendar-selected-column: #1a241d;
+  --calendar-busy-line: #506f5a;
+  --calendar-flexible-bg: #19231c;
+  --calendar-accent-fixed: #787f71;
+  --calendar-google-busy-hatch: #364a3d;
+  --calendar-google-busy-strip: #888f80;
+  --newtask-hairline: #29382e;
+  --newtask-input-rule: #394f40;
+  --newtask-control-hover: #243229;
+  --newtask-choice-selected: #212d25;
+  --newtask-muted-burgundy: #3e5646;
+  --sky-sun: #29392f;
+  --sky-sun-rim: #33473a;
+  --sky-orbit: #334639;
+  --sky-orbit-dot: #455f4d;
+  --sky-halo: #2b3c31;
+  --sky-horizon: #2f4135;
+  --sky-dust: #3d5445;
+  --sky-dust-faint: #374c3e;
+  --sky-moon: #26342b;
+  --sky-night-orbit: #2f4135;
+  --sky-night-orbit-dot: #415949;
+  --sky-night-halo: #28382d;
+  --sky-star: #3b5142;
+  --sky-star-faint: #33473a;
+  --insight-from: #233027;
+  --insight-mid: #233027;
+  --insight-to: #223027;
+  --insight-disc: #27362c;
+  --insight-line: #35493b;
+  --insight-orbit: #2d3e33;
+  --insight-dot: #3d5444;
+  --insight-thread: #324539;
+  --suggestion-ring: #2f4135;
+  --suggestion-ring-inner: #2c3d31;
+  --empty-ring: #2c3d31;
+  --cloud-line: #c8b795;
+  --cloud-card: #243229;
+  --cloud-card-ink: #979d91;
+  --cloud-rule: #506f5a;
+  --cloud-check: #5e6458;
+  --cloud-check-faint: #506f5a;
+  --x-brass: #b99d69;
+  --x-brass-text: #cdb384;
+  --x-burg: #a4575e;
+  --x-ink: #d8cfbd;
+  --x-flame: #e2be7e;
+  --x-glow: #e2b66e;
+  --x-card: linear-gradient(160deg, #243229 0%, #1e2a22 100%);
+  --x-branch-shadow: #050806;
+  --x-line: #3a4a3f;
+  --x-line-faint: #b99d6933;
+  --x-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.93 0 0 0 0 0.9 0 0 0 0 0.82 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* The shell: faint grain over flat pine night, instead of the warm
+     espresso gradient. */
+  --bg-ambient: var(--x-grain), linear-gradient(#151d18, #151d18);
+}
+
+/* Paper grain on the app shell (light; dark gets it through --bg-ambient),
+   fixed, so it doesn't scroll. */
+[data-season="december"]:not(.dark) body {
+  background-image: var(--x-grain);
+  background-attachment: fixed;
+}
+
+/* The assistant's note in dark (spec §5.2): amber light from past the
+   right edge, and a little depth towards the bottom. */
+.x-note-amber {
+  background: radial-gradient(
+    70% 90% at 108% 55%,
+    rgba(214, 160, 92, 0.16) 0%,
+    rgba(214, 160, 92, 0.06) 40%,
+    rgba(214, 160, 92, 0) 72%
+  );
+}
+
+.x-note-depth {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 55%,
+    rgba(8, 12, 10, 0.22) 100%
+  );
+}
+
+/* The empty day in dark (spec §5.5, §6): the bokeh's warm light breathes —
+   opacity only, 7s. The one moving thing in the edition; the global
+   reduced-motion rule stops it. */
+@keyframes xBreathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.x-empty-halo {
+  background: radial-gradient(
+    60% 55% at 62% 60%,
+    rgba(226, 182, 110, 0.18) 0%,
+    rgba(226, 182, 110, 0) 70%
+  );
+  animation: xBreathe 7s ease-in-out infinite;
+}

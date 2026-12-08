@@ -38,6 +38,7 @@ import {
   type HomeOccurrence,
 } from "@/features/scheduling/home-view";
 import { AssistantInsight } from "@/components/dashboard/assistant-insight";
+import { DecemberNoteCard } from "@/components/seasonal/december/note-card";
 import { UpNext, type AlsoNowItem } from "@/components/dashboard/up-next";
 import {
   DayTimeline,
@@ -395,6 +396,8 @@ type AssistantProps = FactsInput & {
   habitsLeft: number;
   /** The user's id: their own choice of words. */
   seed: string;
+  /** DECEMBER_EDITION_SPEC.md §5.2 — the card becomes "a note". */
+  december?: boolean;
 };
 
 /**
@@ -439,8 +442,9 @@ export function HomeAssistant({
     habitsLeft: props.habitsLeft,
     patternLine: facts.patternLine,
   };
+  const Card = props.december ? DecemberNoteCard : AssistantInsight;
   return (
-    <AssistantInsight
+    <Card
       title={assistantTitle(assistantFacts)}
       body={assistantMessage(assistantFacts)}
       moreHref={facts.patternLine ? "/progress/how" : undefined}
