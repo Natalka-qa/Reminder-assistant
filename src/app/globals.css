@@ -899,6 +899,35 @@
   animation: checkDraw var(--dur-2) var(--ease-out);
 }
 
+/* 2026-12-08 — a stepper's number rolls a few px the way it moved
+   (+ from below, − from above) and settles: an odometer, calm, no spring.
+   Only the text moves (padding shifts inside the field; --nudge-py is the
+   field's own vertical padding), the border stays put. The global
+   reduced-motion rule above turns it off. */
+@keyframes nudgeUp {
+  from {
+    padding-top: calc(var(--nudge-py, 0.625rem) + 6px);
+    padding-bottom: calc(var(--nudge-py, 0.625rem) - 6px);
+    color: color-mix(in srgb, var(--color-text-primary) 35%, transparent);
+  }
+}
+
+@keyframes nudgeDown {
+  from {
+    padding-top: calc(var(--nudge-py, 0.625rem) - 6px);
+    padding-bottom: calc(var(--nudge-py, 0.625rem) + 6px);
+    color: color-mix(in srgb, var(--color-text-primary) 35%, transparent);
+  }
+}
+
+.nudge-up {
+  animation: nudgeUp var(--dur-2) var(--ease-out);
+}
+
+.nudge-down {
+  animation: nudgeDown var(--dur-2) var(--ease-out);
+}
+
 /* 2026-11-27 — bottom-nav.tsx: while typing on a phone the keyboard lifts
    the fixed nav, which then covers the field; it steps aside instead. */
 @media (pointer: coarse) {
