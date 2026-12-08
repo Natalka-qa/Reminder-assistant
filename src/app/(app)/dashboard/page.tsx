@@ -13,6 +13,7 @@ import { AtmosphereBackground } from "@/components/dashboard/atmosphere-backgrou
 import { SkyScene } from "@/components/dashboard/sky-scene";
 import { AssistantMark } from "@/components/dashboard/assistant-mark";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { TaskExamples } from "@/components/dashboard/task-examples";
 import { exampleLanguage, taskExamples } from "@/features/onboarding/examples";
 import { DueNotificationsToast } from "@/components/notifications/due-notifications-toast";
@@ -176,7 +177,8 @@ export default async function DashboardPage() {
           <span className="text-text-secondary text-sm">{dateLine}</span>
           <span className="bg-border-medium rounded-pill size-[3px]" />
           <span className="text-text-secondary text-sm">
-            {openCount} thing{openCount === 1 ? "" : "s"} today
+            <RollingNumber value={openCount} /> thing
+            {openCount === 1 ? "" : "s"} today
           </span>
           {overdueTasks.length > 0 && (
             <>
@@ -185,7 +187,7 @@ export default async function DashboardPage() {
                 href="#overdue"
                 className="text-overdue-ink border-home-overdue-underline border-b text-sm"
               >
-                {overdueTasks.length} overdue
+                <RollingNumber value={overdueTasks.length} /> overdue
               </a>
             </>
           )}

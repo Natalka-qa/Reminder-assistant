@@ -943,3 +943,51 @@
     display: none;
   }
 }
+
+/* 2026-12-08 — RollingNumber (components/ui/rolling-number.tsx): an
+   odometer. Up when the count grows, down when it shrinks; a full line,
+   clipped by its cell. The global reduced-motion rule turns it off (the
+   old number is then hidden outright). */
+@keyframes rollInUp {
+  from {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
+@keyframes rollOutUp {
+  to {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+}
+
+@keyframes rollInDown {
+  from {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+}
+
+@keyframes rollOutDown {
+  to {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
+.roll-in-up {
+  animation: rollInUp var(--dur-3) var(--ease-out);
+}
+
+.roll-out-up {
+  animation: rollOutUp var(--dur-3) var(--ease-out) forwards;
+}
+
+.roll-in-down {
+  animation: rollInDown var(--dur-3) var(--ease-out);
+}
+
+.roll-out-down {
+  animation: rollOutDown var(--dur-3) var(--ease-out) forwards;
+}
