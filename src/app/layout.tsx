@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { seasonFor } from "@/components/seasonal/december/season";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -61,10 +63,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // DECEMBER_EDITION_SPEC.md §1 — the seasonal layer goes on <html> here,
+  // in the server's HTML, so the first paint already has it (next-themes
+  // puts .dark on the same element before paint). Signed out: none.
+  const season = seasonFor(await getCurrentUser());
   return (
     <html
       lang="en"
+      data-season={season ?? undefined}
       className={`${inter.variable} ${cormorantGaramond.variable} ${cormorantDigits.variable} h-full antialiased`}
       suppressHydrationWarning
     >

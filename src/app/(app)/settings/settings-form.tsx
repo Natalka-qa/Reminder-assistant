@@ -6,6 +6,7 @@ import { Pencil } from "lucide-react";
 import { GroupedRows, GroupedRow } from "@/components/ui/grouped-rows";
 import type { ThemeSetting } from "@/lib/theme";
 import { AppearanceRow } from "./appearance-row";
+import { DecemberEditionRow } from "@/components/seasonal/december/december-edition-row";
 import {
   Select,
   SelectContent,
@@ -49,6 +50,7 @@ export function SettingsForm({
   daySummary,
   reminderPreferences,
   telegramLinked,
+  decemberEdition = null,
 }: {
   currentName: string;
   /** What Home calls you while the name is empty (displayName). */
@@ -61,6 +63,8 @@ export function SettingsForm({
   reminderPreferences: ReminderPreferences;
   /** Telegram reminders are on — they keep coming with email off. */
   telegramLinked: boolean;
+  /** DECEMBER_EDITION_SPEC.md §2 — saved on/off; null outside its dates. */
+  decemberEdition?: boolean | null;
 }) {
   const [state, formAction, pending] = useActionState(
     updateTimezoneAction,
@@ -138,6 +142,9 @@ export function SettingsForm({
           value={<NameField initialName={currentName} emailName={emailName} />}
         />
         <AppearanceRow saved={theme} />
+        {decemberEdition !== null && (
+          <DecemberEditionRow saved={decemberEdition} />
+        )}
         <GroupedRow
           label="Timezone"
           hint="Used for scheduling"

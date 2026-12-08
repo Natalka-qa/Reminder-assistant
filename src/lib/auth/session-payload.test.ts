@@ -41,6 +41,7 @@ describe("toSessionPayload", () => {
         timezone: "Europe/Madrid",
         onboarded: true,
         theme: "SYSTEM",
+        decemberEdition: true,
       },
     });
   });
@@ -79,6 +80,7 @@ describe("toSessionPayload", () => {
       // A new user: no onboardedAt yet — the app sends them to /onboarding.
       onboarded: false,
       theme: "SYSTEM",
+      decemberEdition: true,
     });
   });
 });

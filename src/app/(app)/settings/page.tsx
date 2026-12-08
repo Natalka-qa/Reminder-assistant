@@ -10,6 +10,7 @@ import {
   DEFAULT_REMINDER_PREFERENCES,
   DEFAULT_SCHEDULE_PREFERENCES,
 } from "@/lib/validation/user";
+import { inDecemberRange } from "@/components/seasonal/december/season";
 import { SettingsForm } from "./settings-form";
 import { TelegramConnect } from "./telegram-connect";
 import { GoogleCalendarConnect } from "./google-calendar-connect";
@@ -82,6 +83,11 @@ export default async function SettingsPage() {
             : DEFAULT_REMINDER_PREFERENCES
         }
         telegramLinked={isTelegramEnabled() && Boolean(profile?.telegramChatId)}
+        decemberEdition={
+          user && inDecemberRange(new Date(), user.timezone)
+            ? user.decemberEdition
+            : null
+        }
       />
 
       {isTelegramEnabled() && (

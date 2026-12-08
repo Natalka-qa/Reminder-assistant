@@ -21,6 +21,8 @@ export type CurrentUser = {
   onboarded: boolean;
   /** Settings → Appearance (sprint-23-tasks.md S23-03). */
   theme: "SYSTEM" | "LIGHT" | "DARK";
+  /** DECEMBER_EDITION_SPEC.md §2 — the seasonal layer, unless switched off. */
+  decemberEdition: boolean;
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -36,5 +38,6 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     timezone: session.user.timezone,
     onboarded: session.user.onboarded ?? true,
     theme: session.user.theme ?? "SYSTEM",
+    decemberEdition: session.user.decemberEdition ?? true,
   };
 });

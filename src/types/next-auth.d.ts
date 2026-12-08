@@ -9,6 +9,8 @@ declare module "next-auth" {
       onboarded: boolean;
       /** sprint-23-tasks.md S23-03 — Settings → Appearance. */
       theme: "SYSTEM" | "LIGHT" | "DARK";
+      /** DECEMBER_EDITION_SPEC.md §2 — the seasonal layer is on. */
+      decemberEdition: boolean;
     } & DefaultSession["user"];
   }
 }
@@ -18,5 +20,6 @@ declare module "@auth/core/adapters" {
     timezone: string;
     onboardedAt?: Date | null;
     theme?: "SYSTEM" | "LIGHT" | "DARK";
+    decemberEdition?: boolean;
   }
 }
