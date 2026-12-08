@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import {
   AlertDialog,
@@ -35,6 +35,7 @@ export function AmountSheet({
   const id = useId();
   const scale = item.inputScale;
   const [draft, setDraft] = useState(String(round(value / scale)));
+  const field = useRef<HTMLInputElement>(null);
   const parsed = Number(draft);
   const units =
     draft.trim() !== "" && Number.isFinite(parsed) && parsed >= 0
@@ -43,9 +44,9 @@ export function AmountSheet({
 
   function nudge(direction: 1 | -1) {
     const current = units ?? value;
-    setDraft(
-      String(round(Math.max(0, current + direction * item.step) / scale)),
-    );
+    const next = round(Math.max(0, current + direction * item.step) / scale);
+    if (String(next) !== draft) roll(field.current, direction);
+    setDraft(String(next));
   }
 
   return (
@@ -77,6 +78,7 @@ export function AmountSheet({
             inputMode="decimal"
             min="0"
             step="any"
+            ref={field}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-invalid={units === null || undefined}
@@ -108,6 +110,15 @@ export function AmountSheet({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+// The number rolls the way it moved (globals.css .nudge-up/.nudge-down).
+// Class off, a reflow, class on — so quick taps restart it each time.
+function roll(element: HTMLElement | null, direction: 1 | -1) {
+  if (!element) return;
+  element.classList.remove("nudge-up", "nudge-down");
+  void element.offsetWidth;
+  element.classList.add(direction === 1 ? "nudge-up" : "nudge-down");
 }
 
 function round(value: number): number {
