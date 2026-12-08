@@ -1,14 +1,12 @@
 import Image from "next/image";
 
-// DECEMBER_EDITION_SPEC.md §5.1 — Home's header in the December edition:
-// pine and string lights across the top (fading out over its lower 45%),
-// in light a sprig at the right edge, and a brass star top-right. All
-// decorative. Light and dark art are both in the page and CSS shows one,
-// since "System" is only known in the browser. Placeholder crops for now
-// (spec §4): replace in public/seasonal/december/, same names.
-const FADE_DOWN =
-  "[mask-image:linear-gradient(180deg,#000_55%,transparent_100%)]";
-
+// DECEMBER_EDITION_SPEC.md §5.1 — Home's header in the December edition.
+// Light: a flat-lay corner (pine, baubles, a gift) top-right, its soft fade
+// baked into the image's alpha. Dark: string lights across the top with
+// their glow, faded to black in the image and laid on with `screen`, so the
+// black drops out and only the light shows. Plus a brass star top-right in
+// dark. All decorative. Light and dark art are both in the page and CSS
+// shows one, since "System" is only known in the browser.
 export function DecemberHeaderArt() {
   return (
     <>
@@ -16,34 +14,25 @@ export function DecemberHeaderArt() {
         src="/seasonal/december/light-top.webp"
         alt=""
         aria-hidden
-        width={1260}
-        height={208}
+        width={820}
+        height={780}
         unoptimized
         loading="eager"
-        className={`pointer-events-none absolute -top-10 -left-6 w-[calc(100%+48px)] max-w-none md:-left-10 md:w-[calc(100%+80px)] dark:hidden ${FADE_DOWN}`}
+        className="pointer-events-none absolute -top-10 -right-8 w-[210px] max-w-none max-[360px]:w-[180px] md:-right-10 md:w-[340px] dark:hidden"
       />
       <Image
         src="/seasonal/december/dark-top.webp"
         alt=""
         aria-hidden
-        width={1260}
-        height={208}
+        width={1400}
+        height={508}
         unoptimized
         loading="eager"
-        className={`pointer-events-none absolute -top-10 -left-6 hidden w-[calc(100%+48px)] max-w-none md:-left-10 md:w-[calc(100%+80px)] dark:block ${FADE_DOWN}`}
-      />
-      <Image
-        src="/seasonal/december/light-sprig.webp"
-        alt=""
-        aria-hidden
-        width={182}
-        height={260}
-        unoptimized
-        className="pointer-events-none absolute top-[138px] -right-6 w-[62px] max-w-none [mask-image:radial-gradient(70%_50%_at_100%_50%,#000_45%,transparent_100%)] md:-right-10 dark:hidden"
+        className="pointer-events-none absolute -top-10 -left-6 hidden w-[calc(100%+48px)] max-w-none mix-blend-screen md:-left-10 md:w-[calc(100%+80px)] dark:block"
       />
       <BrassStar
         size={18}
-        className="pointer-events-none absolute top-[26px] right-1.5"
+        className="pointer-events-none absolute top-[26px] right-1.5 hidden dark:block"
       />
     </>
   );
