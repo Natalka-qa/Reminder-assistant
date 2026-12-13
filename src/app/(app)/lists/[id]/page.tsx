@@ -12,9 +12,10 @@ import {
 import { ChecklistEditor } from "@/components/checklists/checklist-editor";
 import { ChecklistEndActions } from "@/components/checklists/checklist-end-actions";
 import { ChecklistForm } from "@/components/checklists/checklist-form";
+import { checklistShareText } from "@/features/checklists/share-text";
 
 // sprint-25-tasks.md S25-02 — one list: its items (tick, add, edit, drag),
-// then Rename, Pin, Archive, Delete.
+// then Rename, Share, Pin, Archive, Delete.
 export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
   await verifySession();
   const user = await getCurrentUser();
@@ -80,6 +81,7 @@ export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
         title={list.title}
         pinned={list.pinned}
         archived={list.archivedAt !== null}
+        shareText={checklistShareText({ ...list, items })}
       />
     </div>
   );
