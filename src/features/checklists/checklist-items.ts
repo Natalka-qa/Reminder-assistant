@@ -16,12 +16,17 @@ export type NewItem = {
   priceCents: number | null;
 };
 
+// A line of a shared list: "☐ Milk", "✓ Bread" (share-text.ts).
+const SHARED_LINE = /^\s*[☐☑✓✔]/u;
+
 // "Milk — 2 l": a dash with spaces round it splits off the note (решение
 // 5). A bare hyphen doesn't ("Pre-workout", "Wi-Fi").
 const NOTE_DASH = /\s+[—–]\s+|\s+-\s+/u;
 
 function item(raw: string): NewItem | null {
-  const unmarked = raw.trim().replace(/^[-•*·]\s+|^\[[ x]?\]\s*/iu, "");
+  const unmarked = raw
+    .trim()
+    .replace(/^[-•*·]\s+|^\[[ x]?\]\s*|^[☐☑✓✔]\uFE0F?\s*/iu, "");
   if (!unmarked) return null;
   // S26-12 — "Lego — €49.99 https://…": the link and the price first, so
   // what's left splits into text and note as before.
@@ -43,11 +48,17 @@ function item(raw: string): NewItem | null {
  * What one typed line, a paste or a bot message adds: one item per line;
  * a single line is also split on commas and semicolons ("milk, bread").
  * Several lines keep their commas ("Eggs, free range" on its own line).
- * List markers ("- ", "• ", "[ ] ") are dropped; empty ones skipped.
+ * List markers ("- ", "• ", "[ ] ", "☐ ", "✓ ") are dropped; empty ones
+ * skipped. A shared list (☐ / ✓ lines, share-text.ts) gives only those
+ * lines: its title and total aren't items.
  */
 export function splitItems(raw: string): NewItem[] {
-  const lines = raw.split(/\r?\n/u).filter((line) => line.trim());
-  const parts = lines.length === 1 ? splitLine(lines[0]) : lines;
+  const all = raw.split(/\r?\n/u).filter((line) => line.trim());
+  const shared = all.filter((line) => SHARED_LINE.test(line));
+  const lines = shared.length > 0 ? shared : all;
+  // A shared line keeps its commas: it is one item ("☐ Eggs, free range").
+  const parts =
+    lines.length === 1 && shared.length === 0 ? splitLine(lines[0]) : lines;
   return parts
     .map(item)
     .filter((value): value is NewItem => value !== null)

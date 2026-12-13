@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Share } from "lucide-react";
 import { UNDO_BUTTON_CLASS } from "@/lib/undo-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,22 +24,47 @@ import {
   unarchiveChecklistAction,
 } from "@/features/checklists/actions";
 
-// sprint-25-tasks.md S25-02 — under a list: Pin to Home (решение 3),
-// Archive (items kept, it can come back from Lists) and Delete, after
-// asking.
+// sprint-25-tasks.md S25-02 — under a list: Share (the list as text),
+// Pin to Home (решение 3), Archive (items kept, it can come back from
+// Lists) and Delete, after asking.
 export function ChecklistEndActions({
   checklistId,
   title,
   pinned,
   archived,
+  shareText,
 }: {
   checklistId: string;
   title: string;
   pinned: boolean;
   archived: boolean;
+  /** The list as plain text (share-text.ts). */
+  shareText: string;
 }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+
+  // A phone's share sheet (Notes, Telegram, WhatsApp, Mail) where there is
+  // one; otherwise the clipboard.
+  async function share() {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ text: shareText });
+        return;
+      } catch (error) {
+        // Closed the sheet: nothing to do.
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      toast.success("List copied");
+    } catch {
+      toast.error("Couldn't copy the list");
+    }
+  }
 
   function togglePin() {
     startTransition(async () => {
@@ -85,6 +111,10 @@ export function ChecklistEndActions({
 
   return (
     <div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={share} className="h-11 px-5">
+        <Share aria-hidden className="size-4" strokeWidth={2} />
+        Share list
+      </Button>
       {!archived && (
         <Button
           variant="secondary"

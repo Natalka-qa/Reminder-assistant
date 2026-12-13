@@ -71,9 +71,10 @@ function amountToCents(amount: string): number {
 const URL_PATTERN = /https?:\/\/[^\s<>"]+/iu;
 
 // A price in a typed line needs a currency, so "Milk — 2 l" and "Squats —
-// 3×12" stay notes: "€49.99", "$20", "49,99 €", "300 грн", "50 zł".
+// 3×12" stay notes: "€49.99", "$20", "49,99 €", "300 грн", "50 zł", "zł 50"
+// (how formatMoney writes złoty).
 const LINE_PRICE = new RegExp(
-  String.raw`(?:^|\s)(?:[€$£₴]\s?(${AMOUNT})|(${AMOUNT})\s?(?:[€$£₴]|zł|eur|usd|gbp|uah|грн|pln)(?![\p{L}\d]))`,
+  String.raw`(?:^|\s)(?:(?:[€$£₴]|zł)\s?(${AMOUNT})|(${AMOUNT})\s?(?:[€$£₴]|zł|eur|usd|gbp|uah|грн|pln)(?![\p{L}\d]))`,
   "iu",
 );
 
