@@ -3,29 +3,39 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { verifySession, getCurrentUser } from "@/lib/auth/dal";
 import { checklistService } from "@/features/checklists/checklist.service";
+import { checklistNewsService } from "@/features/checklists/checklist-news.service";
+import { checklistSharingService } from "@/features/checklists/checklist-sharing.service";
 import { updateChecklistAction } from "@/features/checklists/actions";
-import {
-  editorItems,
-  editorVersion,
-  progressLabel,
-} from "@/features/checklists/checklist-items";
+import { progressLabel } from "@/features/checklists/checklist-items";
+import { editorProps } from "@/features/checklists/checklist-view";
 import { ChecklistEditor } from "@/components/checklists/checklist-editor";
 import { ChecklistEndActions } from "@/components/checklists/checklist-end-actions";
+import { ChecklistPeople } from "@/components/checklists/checklist-people";
 import { ChecklistForm } from "@/components/checklists/checklist-form";
 import { checklistShareText } from "@/features/checklists/share-text";
 
 // sprint-25-tasks.md S25-02 — one list: its items (tick, add, edit, drag),
-// then Rename, Share, Pin, Archive, Delete.
+// who it's shared with (S27-02), then Rename, Send as text, Pin, Archive,
+// Delete. Rename and Delete are the owner's.
 export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
   await verifySession();
   const user = await getCurrentUser();
   if (!user) notFound();
 
   const { id } = await params;
-  const list = await checklistService.getOne(user.id, id);
-  if (!list) notFound();
+  const [list, sharing] = await Promise.all([
+    checklistService.getOne(user.id, id),
+    checklistSharingService.getSharing(user.id, id),
+  ]);
+  if (!list || !sharing) notFound();
+  const isOwner = list.role === "owner";
 
-  const items = editorItems(list.items);
+  const isShared = sharing.role === "member" || sharing.members.length > 0;
+  const telegram = isShared
+    ? await checklistNewsService.getSetting(user.id, list.notify)
+    : null;
+
+  const editor = editorProps(list, user);
 
   return (
     <div className="flex max-w-[560px] flex-col gap-7">
@@ -51,37 +61,42 @@ export default async function ListPage({ params }: PageProps<"/lists/[id]">) {
         </p>
       </div>
 
-      <ChecklistEditor
-        key={editorVersion(items)}
+      <ChecklistEditor {...editor} />
+
+      <ChecklistPeople
         checklistId={list.id}
         title={list.title}
-        currency={list.currency}
-        items={items}
+        sharing={sharing}
+        telegram={telegram}
       />
 
-      <details className="group">
-        <summary className="text-accent-text min-h-11 cursor-pointer py-2 text-sm font-semibold">
-          Rename, icon or currency
-        </summary>
-        <div className="mt-3">
-          <ChecklistForm
-            action={updateChecklistAction.bind(null, list.id)}
-            initial={{
-              title: list.title,
-              icon: list.icon,
-              currency: list.currency,
-            }}
-            submitLabel="Save"
-          />
-        </div>
-      </details>
+      {isOwner && (
+        <details className="group">
+          <summary className="text-accent-text min-h-11 cursor-pointer py-2 text-sm font-semibold">
+            Rename, icon or currency
+          </summary>
+          <div className="mt-3">
+            <ChecklistForm
+              action={updateChecklistAction.bind(null, list.id)}
+              initial={{
+                title: list.title,
+                icon: list.icon,
+                currency: list.currency,
+              }}
+              submitLabel="Save"
+            />
+          </div>
+        </details>
+      )}
 
       <ChecklistEndActions
         checklistId={list.id}
         title={list.title}
         pinned={list.pinned}
         archived={list.archivedAt !== null}
-        shareText={checklistShareText({ ...list, items })}
+        canDelete={isOwner}
+        shared={isOwner && isShared}
+        shareText={checklistShareText(list)}
       />
     </div>
   );

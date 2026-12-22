@@ -4,6 +4,7 @@ import type {
   ChecklistInput,
   ChecklistItemInput,
 } from "@/lib/validation/checklist";
+import type { ChecklistRole } from "./checklist-access";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -17,50 +18,112 @@ const ITEM_FIELDS = {
   checked: true,
   sortOrder: true,
   createdAt: true,
+  date: true,
+  checkedAt: true,
+  addedBy: { select: { id: true, name: true, email: true } },
+  checkedBy: { select: { id: true, name: true, email: true } },
+  editedAt: true,
+  editedBy: { select: { id: true, name: true, email: true } },
 } as const;
 
+/** For "3/8" and whether others changed anything (itemChange). */
+const ITEM_MARKS = {
+  checked: true,
+  createdAt: true,
+  addedById: true,
+  checkedAt: true,
+  checkedById: true,
+  editedAt: true,
+  editedById: true,
+} as const;
+
+/**
+ * sprint-27-tasks.md S27-01 — the one rule for who may open a list and work
+ * with its items: its owner, or a member who accepted. An invitation alone
+ * gives nothing.
+ */
+function accessibleTo(userId: string) {
+  return {
+    OR: [{ userId }, { members: { some: { userId } } }],
+  } satisfies Prisma.ChecklistWhereInput;
+}
+
+/** This user's own membership, for personalView; empty for the owner. */
+function ownMembership(userId: string) {
+  return {
+    where: { userId },
+    select: {
+      pinned: true,
+      sortOrder: true,
+      archivedAt: true,
+      seenAt: true,
+      notify: true,
+    },
+  } satisfies Prisma.Checklist$membersArgs;
+}
+
+/** What each person sets for themselves, on their own row. */
+type PersonalFields = {
+  pinned?: boolean;
+  sortOrder?: number;
+  archivedAt?: Date | null;
+  seenAt?: Date;
+  notify?: boolean;
+};
+
 export const checklistRepository = {
-  /** Active lists with their items' check marks — for "3/8". */
-  findActive(userId: string, db: Db = prisma) {
+  /**
+   * Own and shared lists, archived or not, with their items' check marks —
+   * for "3/8". Unordered: the order is personal (checklist-access.ts).
+   */
+  findAccessible(userId: string, db: Db = prisma) {
     return db.checklist.findMany({
-      where: { userId, archivedAt: null },
-      orderBy: [...ORDER],
-      include: { items: { select: { checked: true } } },
+      where: accessibleTo(userId),
+      include: {
+        items: { select: ITEM_MARKS },
+        members: ownMembership(userId),
+        user: { select: { name: true, email: true } },
+        _count: { select: { members: true } },
+      },
     });
   },
 
-  findArchived(userId: string, db: Db = prisma) {
-    return db.checklist.findMany({
-      where: { userId, archivedAt: { not: null } },
-      orderBy: { archivedAt: "desc" },
-      include: { items: { select: { checked: true } } },
-    });
-  },
-
-  findOwned(userId: string, id: string, db: Db = prisma) {
-    return db.checklist.findFirst({ where: { id, userId } });
-  },
-
-  findOwnedWithItems(userId: string, id: string, db: Db = prisma) {
+  findAccessibleOne(userId: string, id: string, db: Db = prisma) {
     return db.checklist.findFirst({
-      where: { id, userId },
-      include: { items: { select: ITEM_FIELDS, orderBy: [...ORDER] } },
+      where: { id, ...accessibleTo(userId) },
+      include: { members: ownMembership(userId) },
     });
   },
 
-  /** An item, only if its list is this user's. */
-  findOwnedItem(userId: string, itemId: string, db: Db = prisma) {
+  findAccessibleWithItems(userId: string, id: string, db: Db = prisma) {
+    return db.checklist.findFirst({
+      where: { id, ...accessibleTo(userId) },
+      include: {
+        items: { select: ITEM_FIELDS, orderBy: [...ORDER] },
+        members: ownMembership(userId),
+        _count: { select: { members: true } },
+      },
+    });
+  },
+
+  /** An item, only if its list is open to this user. */
+  findAccessibleItem(userId: string, itemId: string, db: Db = prisma) {
     return db.checklistItem.findFirst({
-      where: { id: itemId, checklist: { userId } },
+      where: { id: itemId, checklist: accessibleTo(userId) },
     });
   },
 
+  /** After the last of the user's own and shared lists. */
   async nextSortOrder(userId: string, db: Db = prisma) {
-    const last = await db.checklist.aggregate({
+    const own = await db.checklist.aggregate({
       where: { userId },
       _max: { sortOrder: true },
     });
-    return (last._max.sortOrder ?? -1) + 1;
+    const shared = await db.checklistMember.aggregate({
+      where: { userId },
+      _max: { sortOrder: true },
+    });
+    return Math.max(own._max.sortOrder ?? -1, shared._max.sortOrder ?? -1) + 1;
   },
 
   create(
@@ -76,16 +139,21 @@ export const checklistRepository = {
     return db.checklist.update({ where: { id }, data: input });
   },
 
-  setPinned(id: string, pinned: boolean, db: Db = prisma) {
-    return db.checklist.update({ where: { id }, data: { pinned } });
-  },
-
-  setSortOrder(id: string, sortOrder: number, db: Db = prisma) {
-    return db.checklist.update({ where: { id }, data: { sortOrder } });
-  },
-
-  setArchived(id: string, archivedAt: Date | null, db: Db = prisma) {
-    return db.checklist.update({ where: { id }, data: { archivedAt } });
+  /** Pin, order, archive — the owner's on the list, a member's on theirs. */
+  async setPersonal(
+    userId: string,
+    list: { id: string; role: ChecklistRole },
+    data: PersonalFields,
+    db: Db = prisma,
+  ) {
+    if (list.role === "owner") {
+      await db.checklist.update({ where: { id: list.id }, data });
+      return;
+    }
+    await db.checklistMember.update({
+      where: { checklistId_userId: { checklistId: list.id, userId } },
+      data,
+    });
   },
 
   delete(id: string, db: Db = prisma) {
@@ -108,20 +176,56 @@ export const checklistRepository = {
 
   createItems(
     checklistId: string,
+    addedById: string,
     items: (ChecklistItemInput & { sortOrder: number })[],
     db: Db = prisma,
   ) {
-    return db.checklistItem.createMany({
-      data: items.map((value) => ({ checklistId, ...value })),
+    return db.checklistItem.createManyAndReturn({
+      data: items.map((value) => ({ checklistId, addedById, ...value })),
+      select: { id: true, text: true, url: true },
     });
   },
 
-  updateItem(id: string, input: ChecklistItemInput, db: Db = prisma) {
-    return db.checklistItem.update({ where: { id }, data: input });
+  updateItem(
+    id: string,
+    userId: string,
+    input: ChecklistItemInput,
+    now: Date,
+    db: Db = prisma,
+  ) {
+    return db.checklistItem.update({
+      where: { id },
+      data: { ...input, editedById: userId, editedAt: now },
+    });
   },
 
-  setItemChecked(id: string, checked: boolean, db: Db = prisma) {
-    return db.checklistItem.update({ where: { id }, data: { checked } });
+  /** S27-06 — false: changed or deleted while the shop's page loaded. */
+  async fillFromLink(
+    item: { id: string; text: string; url: string | null },
+    data: { text: string; priceCents: number | null },
+    db: Db = prisma,
+  ): Promise<boolean> {
+    const { count } = await db.checklistItem.updateMany({
+      where: { id: item.id, text: item.text, url: item.url },
+      data,
+    });
+    return count === 1;
+  },
+
+  /** Already so — nothing: whoever ticked it first stays. */
+  setItemChecked(
+    id: string,
+    userId: string,
+    checked: boolean,
+    now: Date,
+    db: Db = prisma,
+  ) {
+    return db.checklistItem.updateMany({
+      where: { id, checked: !checked },
+      data: checked
+        ? { checked, checkedById: userId, checkedAt: now }
+        : { checked, checkedById: null, checkedAt: null },
+    });
   },
 
   setItemSortOrder(id: string, sortOrder: number, db: Db = prisma) {
@@ -135,7 +239,7 @@ export const checklistRepository = {
   uncheckAll(checklistId: string, db: Db = prisma) {
     return db.checklistItem.updateMany({
       where: { checklistId, checked: true },
-      data: { checked: false },
+      data: { checked: false, checkedById: null, checkedAt: null },
     });
   },
 
@@ -145,11 +249,14 @@ export const checklistRepository = {
     });
   },
 
-  /** A list was changed: it rises in "recently used" and Home re-reads. */
+  /**
+   * The list was changed (S27-04): pages open on it re-read. After the
+   * change itself and in its transaction, so nothing in it is later.
+   */
   touch(id: string, db: Db = prisma) {
     return db.checklist.update({
       where: { id },
-      data: { updatedAt: new Date() },
+      data: { changedAt: new Date() },
     });
   },
 };

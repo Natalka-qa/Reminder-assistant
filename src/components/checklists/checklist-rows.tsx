@@ -13,6 +13,7 @@ import {
   progressLabel,
   type ChecklistProgress,
 } from "@/features/checklists/checklist-items";
+import { NewsDot } from "@/components/checklists/news-dot";
 import { GroupedRows } from "@/components/ui/grouped-rows";
 import { SectionLabel } from "@/components/ui/section-label";
 
@@ -26,6 +27,10 @@ export type ChecklistRow = {
   icon: string;
   pinned: boolean;
   progress: ChecklistProgress;
+  /** S27-02 — "From Natalia" / "Shared"; null — only the user's. */
+  sharing: string | null;
+  /** S27-04 — others changed it since the last visit. */
+  news: boolean;
 };
 
 export function ChecklistRows({
@@ -181,6 +186,7 @@ function Row({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-text-primary flex items-center gap-1.5 text-[15.5px]">
           <span className="truncate">{list.title}</span>
+          {list.news && <NewsDot />}
           {list.pinned && (
             <Pin
               aria-label="Pinned to Home"
@@ -189,8 +195,9 @@ function Row({
             />
           )}
         </span>
-        <span className="text-tasks-meta text-[13px] tabular-nums">
+        <span className="text-tasks-meta truncate text-[13px] tabular-nums">
           {progressLabel(list.progress)}
+          {list.sharing && ` · ${list.sharing}`}
         </span>
       </span>
       {children}

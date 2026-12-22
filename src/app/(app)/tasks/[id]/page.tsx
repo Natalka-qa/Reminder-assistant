@@ -23,11 +23,8 @@ import { GroupedRows, GroupedRow } from "@/components/ui/grouped-rows";
 import { NoteText } from "@/components/tasks/note-text";
 import { isLongNote } from "@/features/tasks/note-links";
 import { checklistService } from "@/features/checklists/checklist.service";
-import {
-  editorItems,
-  editorVersion,
-  progressLabel,
-} from "@/features/checklists/checklist-items";
+import { progressLabel } from "@/features/checklists/checklist-items";
+import { editorProps } from "@/features/checklists/checklist-view";
 import { ChecklistEditor } from "@/components/checklists/checklist-editor";
 import { SectionLabel } from "@/components/ui/section-label";
 import { TaskDetailActions } from "@/components/tasks/task-detail-actions";
@@ -272,13 +269,7 @@ export default async function TaskDetailPage({
             </span>
             <ChevronRight aria-hidden className="size-4" strokeWidth={1.6} />
           </Link>
-          <ChecklistEditor
-            key={editorVersion(list.items)}
-            checklistId={list.id}
-            title={list.title}
-            currency={list.currency}
-            items={editorItems(list.items)}
-          />
+          <ChecklistEditor key={list.id} {...editorProps(list, user)} />
         </section>
       )}
 

@@ -113,3 +113,15 @@ describe("a shared list pasted back (splitItems)", () => {
     ]);
   });
 });
+
+// sprint-27-tasks.md S27-03
+describe("an item's day", () => {
+  it("comes before the note", () => {
+    expect(
+      shareItemLine(
+        { ...plain, text: "Concert", note: "row 5", date: "2026-12-26" },
+        "EUR",
+      ),
+    ).toBe("☐ Concert — Sat, Dec 26 — row 5");
+  });
+});

@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import type { User } from "@prisma/client";
 import { env } from "@/lib/env";
 import { addMinutes, formatDateInZone, formatTimeInZone } from "@/lib/date";
@@ -81,6 +82,11 @@ import { isActionableOccurrenceStatus } from "@/features/scheduling/occurrence-s
 import { pickCurrentOccurrence } from "@/features/scheduling/occurrence-selection";
 import { editTaskValues } from "@/features/tasks/edit-task-fields";
 import type { CreateTaskInput } from "@/lib/validation/task";
+import { checklistLinkService } from "@/features/checklists/checklist-link.service";
+import {
+  checklistNewsService,
+  tellOthers,
+} from "@/features/checklists/checklist-news.service";
 import { checklistService } from "@/features/checklists/checklist.service";
 import {
   ChecklistFullError,
@@ -279,8 +285,13 @@ async function addListItems(
   text: string,
 ) {
   let added: number;
+  let links: string[];
   try {
-    added = await checklistService.addItems(user.id, checklistId, text);
+    ({ added, links } = await checklistService.addItems(
+      user.id,
+      checklistId,
+      text,
+    ));
   } catch (error) {
     if (error instanceof ChecklistNotFoundError) {
       await sendTelegramMessage(chatId, LIST_GONE_MESSAGE);
@@ -302,6 +313,15 @@ async function addListItems(
     { html: true },
   );
   if (added > 0) await showList(user, chatId, checklistId);
+  // sprint-27-tasks.md S27-06 — after the answer to Telegram; the chat shows
+  // the names from the pages next time the list is opened.
+  after(async () => {
+    await Promise.all(
+      links.map((id) => checklistLinkService.fill(user.id, id)),
+    );
+    // S27-05
+    await checklistNewsService.tell(user.id, checklistId);
+  });
 }
 
 async function showNext(user: User, chatId: string, now: Date) {
@@ -767,7 +787,11 @@ async function pressButton(user: User, press: Button, now: Date) {
         await showLists(user, chatId, messageId);
         break;
       case "ltog": {
-        const { checklistId } = await checklistService.toggleItem(user.id, id);
+        const { checklistId, checked } = await checklistService.toggleItem(
+          user.id,
+          id,
+        );
+        if (checked) tellOthers(user.id, checklistId);
         revalidateLists(checklistId);
         await showList(user, chatId, checklistId, messageId);
         break;

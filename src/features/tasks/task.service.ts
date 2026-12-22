@@ -91,14 +91,15 @@ function dueMinutesOf(data: {
   return hours * 60 + minutes;
 }
 
-// sprint-25-tasks.md S25-05 — a linked list must be the user's own; any
-// other id links nothing. Undefined stays undefined (keep as it is).
-async function ownChecklistId(
+// sprint-25-tasks.md S25-05 — a linked list must be the user's own or
+// shared with them (S27-01); any other id links nothing. Undefined stays
+// undefined (keep as it is).
+async function accessibleChecklistId(
   userId: string,
   checklistId: string | null | undefined,
 ): Promise<string | null | undefined> {
   if (!checklistId) return checklistId;
-  return (await checklistRepository.findOwned(userId, checklistId))
+  return (await checklistRepository.findAccessibleOne(userId, checklistId))
     ? checklistId
     : null;
 }
@@ -354,7 +355,8 @@ export const taskService = {
           userId,
           title: data.title,
           description: data.description,
-          checklistId: (await ownChecklistId(userId, data.checklistId)) ?? null,
+          checklistId:
+            (await accessibleChecklistId(userId, data.checklistId)) ?? null,
           priority: data.priority,
           // sprint-18-tasks.md п.8 — without a time, always Flexible.
           flexibility: time === null ? "FLEXIBLE" : data.flexibility,
@@ -402,7 +404,7 @@ export const taskService = {
   ) {
     const data = parseOrThrow(updateTaskSchema, rawInput);
     // sprint-25-tasks.md S25-05 — only when the form sent the field.
-    const checklistId = await ownChecklistId(userId, data.checklistId);
+    const checklistId = await accessibleChecklistId(userId, data.checklistId);
     const checklistLink =
       checklistId === undefined
         ? {}

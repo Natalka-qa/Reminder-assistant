@@ -2,10 +2,17 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, GripVertical } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ExternalLink,
+  GripVertical,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { DatePopover } from "@/components/ui/date-calendar";
 import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
@@ -29,10 +36,17 @@ import {
   type ChecklistActionState,
 } from "@/features/checklists/actions";
 import {
+  editorVersion,
   moveId,
   splitItems,
   type EditorItem,
 } from "@/features/checklists/checklist-items";
+import { NewsDot } from "@/components/checklists/news-dot";
+import {
+  useLiveList,
+  type LiveList,
+} from "@/components/checklists/use-live-list";
+import { EVENTS_ICON, itemDateLabel } from "@/features/checklists/item-date";
 import {
   checklistTotals,
   currencySymbol,
@@ -51,9 +65,9 @@ import {
 // sprint-25-tasks.md S25-02 — one list's items (решение 4): tick, add a
 // line (Enter — the next one; a pasted list — all of it), tap to edit or
 // delete, drag by the grip (Q2). Checked items sit below, struck through,
-// with Uncheck all / Clear checked. Changes show at once; the page's data
-// comes back from the server and replaces this state (the parent keys it
-// on the items). sprint-26-tasks.md S26-12 — a price on the right and a
+// with Uncheck all / Clear checked. Changes show at once; the server's
+// items replace them when they arrive. sprint-27-tasks.md S27-04 — they may
+// be someone else's changes too, so what's being typed or dragged stays. sprint-26-tasks.md S26-12 — a price on the right and a
 // link button per item, the list's total and what's left under the items.
 // 2026-11-27 (phone, Telegram) — the add row has its own price field; on a
 // touch screen a row moves after holding its grip, so a swipe over the
@@ -61,7 +75,14 @@ import {
 
 export type { EditorItem };
 
-type ItemFields = { text: string; note: string; url: string; price: string };
+type ItemFields = {
+  text: string;
+  note: string;
+  url: string;
+  price: string;
+  /** "YYYY-MM-DD"; "" — none. */
+  date: string;
+};
 
 /** The server's order (orderItems): unchecked first, each by sortOrder. */
 function sorted(items: EditorItem[]): EditorItem[] {
@@ -100,25 +121,59 @@ type Drag = {
 export function ChecklistEditor({
   checklistId,
   title,
+  icon,
   currency,
-  items: initial,
+  today,
+  items: server,
+  live,
 }: {
   checklistId: string;
   title: string;
+  icon: string;
+  /** The user's local day, for the date fields' calendar. */
+  today: string;
   currency: string;
   items: EditorItem[];
+  /** S27-04 — null when the list isn't shared. */
+  live: LiveList | null;
 }) {
   const router = useRouter();
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useState(server);
+  /** The server's items last taken; null — take them again. */
+  const [taken, setTaken] = useState<string | null>(() =>
+    editorVersion(server),
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [draft, setDraft] = useState("");
   const [draftPrice, setDraftPrice] = useState("");
-  const [, startTransition] = useTransition();
+  const [draftDate, setDraftDate] = useState("");
+  // S27-03 — an events list asks for a day where others ask for a price.
+  const forEvents = icon === EVENTS_ICON;
+  const [saving, startTransition] = useTransition();
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const draftRef = useRef<HTMLInputElement>(null);
   const hold = useRef<Hold | null>(null);
   const dragging = drag !== null;
+
+  // S27-04 — not over a change still on its way, nor under a finger.
+  const version = editorVersion(server);
+  if (!saving && !dragging && taken !== version) {
+    setTaken(version);
+    setItems(server);
+  }
+
+  const newest = server.reduce<string | null>(
+    (last, { news }) => (news && (!last || news.at > last) ? news.at : last),
+    null,
+  );
+  const since = useLiveList(checklistId, live, newest);
+
+  const editingGone =
+    editingId !== null && !items.some((item) => item.id === editingId);
+  useEffect(() => {
+    if (editingGone) toast.info("That item is no longer on the list.");
+  }, [editingGone]);
 
   // While a row is lifted the finger moves it, not the page.
   useEffect(() => {
@@ -149,6 +204,8 @@ export function ChecklistEditor({
     setItems(next);
     startTransition(async () => {
       const result = await action();
+      // Whatever came of it, the server's items are the ones to show.
+      setTaken(null);
       if (result.status === "error") {
         toast.error(result.message);
         router.refresh();
@@ -160,15 +217,34 @@ export function ChecklistEditor({
     apply(
       sorted(
         items.map((value) =>
-          value.id === item.id ? { ...value, checked: !value.checked } : value,
+          value.id === item.id
+            ? { ...value, checked: !value.checked, byline: null, news: null }
+            : value,
         ),
       ),
       () => setChecklistItemCheckedAction(item.id, !item.checked),
     );
   }
 
+  /** S27-06 — items added as links: names and prices from their pages. */
+  async function lookUp(ids: string[]) {
+    await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const response = await fetch(`/api/lists/items/${id}/link`, {
+            method: "POST",
+          });
+          const { changed } = (await response.json()) as { changed?: boolean };
+          if (changed) router.refresh();
+        } catch {
+          // The item keeps the name from its link.
+        }
+      }),
+    );
+  }
+
   /** `price` — the add row's own field ("" — none, or what the line has). */
-  function add(text: string, price = "") {
+  function add(text: string, price = "", date = "") {
     const parsed = splitItems(text);
     if (parsed.length === 0) return;
     if (price.trim()) {
@@ -189,14 +265,25 @@ export function ChecklistEditor({
       ...value,
       checked: false,
       sortOrder: end + index,
+      date: date || null,
+      byline: null,
+      news: null,
     }));
     setDraft("");
     setDraftPrice("");
+    setDraftDate("");
     // The next item is typed straight away, even after Enter in Price.
     draftRef.current?.focus();
-    apply([...unchecked, ...temp, ...checked], () =>
-      addChecklistItemsAction(checklistId, text, price),
-    );
+    apply([...unchecked, ...temp, ...checked], async () => {
+      const result = await addChecklistItemsAction(
+        checklistId,
+        text,
+        price,
+        date,
+      );
+      if (result.status === "success") void lookUp(result.links ?? []);
+      return result;
+    });
   }
 
   /**
@@ -225,7 +312,14 @@ export function ChecklistEditor({
     apply(
       items.map((value) =>
         value.id === item.id
-          ? { ...value, text: first.text, note, url, priceCents }
+          ? {
+              ...value,
+              text: first.text,
+              note,
+              url,
+              priceCents,
+              date: fields.date || null,
+            }
           : value,
       ),
       () =>
@@ -234,6 +328,7 @@ export function ChecklistEditor({
           note: note ?? "",
           url: url ?? "",
           price: priceCents === null ? "" : (priceCents / 100).toFixed(2),
+          date: fields.date,
         }),
     );
   }
@@ -367,6 +462,8 @@ export function ChecklistEditor({
 
   function row(item: EditorItem, index: number) {
     const dragging = drag?.id === item.id;
+    const isNew = item.news !== null && since !== null && item.news.at > since;
+    const byline = isNew ? item.news!.label : item.byline;
     if (editingId === item.id) {
       return (
         <li
@@ -376,6 +473,7 @@ export function ChecklistEditor({
           <ItemEditor
             item={item}
             currency={currency}
+            today={today}
             onSave={(fields) => save(item, fields)}
             onDelete={() => remove(item)}
             onCancel={() => setEditingId(null)}
@@ -437,10 +535,18 @@ export function ChecklistEditor({
               )}
             >
               {item.text}
+              {isNew && <NewsDot className="ml-1.5" />}
             </span>
-            {item.note && (
+            {(item.date || item.note) && (
               <span className="text-tasks-meta text-[13px] [overflow-wrap:anywhere]">
-                {item.note}
+                {[item.date && itemDateLabel(item.date, today), item.note]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+            {byline && (
+              <span className="text-text-tertiary text-[12.5px] [overflow-wrap:anywhere]">
+                {byline}
               </span>
             )}
           </span>
@@ -514,10 +620,10 @@ export function ChecklistEditor({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            add(draft, draftPrice);
+            add(draft, draftPrice, draftDate);
           }}
           className={cn(
-            "flex items-center gap-3 px-4",
+            "flex flex-wrap items-center gap-x-3 px-4",
             unchecked.length > 0 && "border-border-soft border-t",
           )}
         >
@@ -549,7 +655,7 @@ export function ChecklistEditor({
             aria-label={`Add to ${title}`}
             className="placeholder:text-placeholder-text min-h-[52px] min-w-0 flex-1 bg-transparent text-[15.5px] outline-none"
           />
-          {(draft.trim() || draftPrice) && (
+          {!forEvents && (draft.trim() || draftPrice) && (
             <div className="relative w-[84px] shrink-0">
               <span
                 aria-hidden
@@ -578,6 +684,17 @@ export function ChecklistEditor({
               Add
             </button>
           )}
+          {/* On its own line: beside the name it would leave it no room. */}
+          {forEvents && (draft.trim() || draftDate) && (
+            <div className="-mt-1 basis-full pb-3 pl-[34px]">
+              <DateField
+                value={draftDate}
+                today={today}
+                onChange={setDraftDate}
+                className="h-9 rounded-[10px] px-2.5 text-[15px]"
+              />
+            </div>
+          )}
         </form>
       </div>
       {totals && (
@@ -587,10 +704,20 @@ export function ChecklistEditor({
       )}
       {unchecked.length === 0 && checked.length === 0 && (
         <p className="text-tasks-meta -mt-3 text-sm">
-          Type an item and press Enter for the next one; a price has its own
-          field next to it. “Milk — 2 l” adds a note, “Lego{" "}
-          {currencySymbol(currency)}49 https://…” a price and a link; a pasted
-          list adds every line.
+          {forEvents ? (
+            <>
+              Type an event and press Enter for the next one; its day has its
+              own field. “Concert — row 5” adds a note; a pasted list adds every
+              line.
+            </>
+          ) : (
+            <>
+              Type an item and press Enter for the next one; a price has its own
+              field next to it. “Milk — 2 l” adds a note, “Lego{" "}
+              {currencySymbol(currency)}49 https://…” a price and a link; a link
+              alone gets its name from the page; a pasted list adds every line.
+            </>
+          )}
         </p>
       )}
 
@@ -605,7 +732,14 @@ export function ChecklistEditor({
                 type="button"
                 onClick={() =>
                   apply(
-                    sorted(items.map((item) => ({ ...item, checked: false }))),
+                    sorted(
+                      items.map((item) => ({
+                        ...item,
+                        checked: false,
+                        byline: null,
+                        news: null,
+                      })),
+                    ),
                     () => uncheckAllAction(checklistId),
                   )
                 }
@@ -662,32 +796,104 @@ export function ChecklistEditor({
   );
 }
 
+/** S27-03 — a day as text, opening the app's calendar; × clears it. */
+function DateField({
+  value,
+  today,
+  onChange,
+  className,
+}: {
+  value: string;
+  today: string;
+  onChange: (date: string) => void;
+  className?: string;
+}) {
+  const label = value ? itemDateLabel(value, today) : "Date";
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={cn(
+          "border-input dark:bg-input/30 has-[button:focus-visible]:border-accent-line relative flex items-center gap-2 border whitespace-nowrap",
+          value ? "text-text-primary" : "text-placeholder-text",
+          className,
+        )}
+      >
+        <CalendarDays aria-hidden className="size-4" strokeWidth={1.8} />
+        <span aria-hidden>{label}</span>
+        <DatePopover
+          value={value || today}
+          today={today}
+          ariaLabel={value ? `Date: ${label}. Change date` : "Set a date"}
+          onChange={onChange}
+        />
+      </div>
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear the date"
+          onClick={() => onChange("")}
+          className="text-text-tertiary relative flex size-7 items-center justify-center after:absolute after:-inset-2"
+        >
+          <X aria-hidden className="size-4" strokeWidth={1.8} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** An item as its fields show it. */
+function itemFields(item: EditorItem): ItemFields {
+  const { text, note, url, priceCents, date } = item;
+  return {
+    text,
+    note: note ?? "",
+    url: url ?? "",
+    price:
+      priceCents === null
+        ? ""
+        : (priceCents / 100).toFixed(priceCents % 100 ? 2 : 0),
+    date: date ?? "",
+  };
+}
+
 function ItemEditor({
   item,
   currency,
+  today,
   onSave,
   onDelete,
   onCancel,
 }: {
   item: EditorItem;
   currency: string;
+  today: string;
   onSave: (fields: ItemFields) => void;
   onDelete: () => void;
   onCancel: () => void;
 }) {
-  const [text, setText] = useState(item.text);
-  const [note, setNote] = useState(item.note ?? "");
-  const [url, setUrl] = useState(item.url ?? "");
-  const [price, setPrice] = useState(
-    item.priceCents === null
-      ? ""
-      : (item.priceCents / 100).toFixed(item.priceCents % 100 ? 2 : 0),
-  );
+  const [opened] = useState(() => itemFields(item));
+  const [text, setText] = useState(opened.text);
+  const [note, setNote] = useState(opened.note);
+  const [date, setDate] = useState(opened.date);
+  const [url, setUrl] = useState(opened.url);
+  const [price, setPrice] = useState(opened.price);
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onSave({ text, note, url, price });
+        // S27-04 — a field left alone keeps what someone else made of it
+        // meanwhile.
+        const typed = { text, note, url, price, date };
+        const current = itemFields(item);
+        const keep = (key: keyof ItemFields) =>
+          typed[key] === opened[key] ? current[key] : typed[key];
+        onSave({
+          text: keep("text"),
+          note: keep("note"),
+          url: keep("url"),
+          price: keep("price"),
+          date: keep("date"),
+        });
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") onCancel();
@@ -708,6 +914,12 @@ function ItemEditor({
         maxLength={CHECKLIST_ITEM_NOTE_MAX}
         placeholder="Note — 2 l, 3×12…"
         aria-label="Note"
+      />
+      <DateField
+        value={date}
+        today={today}
+        onChange={setDate}
+        className="h-[50px] rounded-md px-4 text-base md:text-sm"
       />
       <div className="flex gap-2.5">
         <Input

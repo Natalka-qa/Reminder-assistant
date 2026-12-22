@@ -69,7 +69,7 @@ model User {
   // sprint-23-tasks.md S23-03 (DARK_THEME_SPEC §3) — Appearance: SYSTEM
   // follows the device, LIGHT / DARK are fixed. Kept here so a new device
   // gets the same; next-themes applies it before the first paint.
-  theme Theme @default(SYSTEM)
+  theme           Theme   @default(SYSTEM)
   // DECEMBER_EDITION_SPEC.md §2 — the seasonal layer, 1 Dec – 6 Jan; on
   // unless switched off in Settings → Appearance. Never changes the theme.
   decemberEdition Boolean @default(true)
@@ -88,6 +88,10 @@ model User {
   habits        Habit[]
   taskDrafts    TaskDraft[]
   checklists    Checklist[]
+  sharedLists   ChecklistMember[]
+  itemsAdded    ChecklistItem[]   @relation("ItemAddedBy")
+  itemsChecked  ChecklistItem[]   @relation("ItemCheckedBy")
+  itemsEdited   ChecklistItem[]   @relation("ItemEditedBy")
 }
 
 model Account {
@@ -386,10 +390,24 @@ model Checklist {
   // sprint-26-tasks.md S26-12 — one currency for the list's prices (ISO
   // code: EUR, USD, GBP, UAH, PLN), so it has one total.
   currency   String    @default("EUR")
+  // sprint-27-tasks.md S27-04 — when its items, name or people last
+  // changed: an open page asks only for this. Not updatedAt, which a pin or
+  // a visit moves too.
+  changedAt  DateTime  @default(now())
+  // The changedAt the owner has seen; what others did after it is new. Set
+  // when the first person joins. A member's own is on ChecklistMember.
+  seenAt     DateTime?
+  // S27-05 — whether the owner hears about others' changes in Telegram, and
+  // when they last did: the next message waits half an hour.
+  notify     Boolean   @default(true)
+  notifiedAt DateTime?
 
-  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items ChecklistItem[]
-  tasks Task[]
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items   ChecklistItem[]
+  tasks   Task[]
+  // Everyone it's shared with; the owner is `userId`, never a member.
+  members ChecklistMember[]
+  invites ChecklistInvite[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -412,10 +430,68 @@ model ChecklistItem {
   // unchecked ones whatever their order.
   sortOrder   Int     @default(0)
 
+  // sprint-27-tasks.md S27-03 — a day, local "YYYY-MM-DD" (ADR-002): an
+  // event's date. Shown only; null — none.
+  date        String?
+  // Who added it and who ticked it off, and when; null — before S27-03,
+  // not ticked, or that account is deleted.
+  addedById   String?
+  checkedById String?
+  checkedAt   DateTime?
+  // S27-04 — the last change to its text, note, link, price or day.
+  editedById  String?
+  editedAt    DateTime?
+
   checklist Checklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  addedBy   User?     @relation("ItemAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  checkedBy User?     @relation("ItemCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  editedBy  User?     @relation("ItemEditedBy", fields: [editedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([checklistId])
+}
+
+// sprint-27-tasks.md S27-01 — someone else's list shared with this user,
+// once they pressed Join. Left or removed — the row is gone.
+model ChecklistMember {
+  id          String @id @default(cuid())
+  checklistId String
+  userId      String
+
+  // This person's own pin, order and archive; the owner's are on Checklist.
+  pinned     Boolean   @default(false)
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+  // S27-04, S27-05 — like the owner's on Checklist.
+  seenAt     DateTime?
+  notify     Boolean   @default(true)
+  notifiedAt DateTime?
+
+  checklist Checklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([checklistId, userId])
+  @@index([userId])
+}
+
+// S27-02 — an invitation to a list, by email: kept the same way whether or
+// not anyone has an account with it, so inviting never tells which emails
+// do. Joined, declined or cancelled — the row is gone.
+model ChecklistInvite {
+  id          String @id @default(cuid())
+  checklistId String
+  // Lowercase.
+  email       String
+
+  checklist Checklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([checklistId, email])
+  @@index([email])
 }

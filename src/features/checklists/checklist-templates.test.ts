@@ -6,8 +6,8 @@ import {
 import { CHECKLIST_TEMPLATES, findTemplate } from "./checklist-templates";
 
 describe("CHECKLIST_TEMPLATES", () => {
-  it("has the nine templates of решение 6 and Lab tests (S26-12), keys unique", () => {
-    expect(CHECKLIST_TEMPLATES).toHaveLength(10);
+  it("has the nine templates of решение 6 and Lab tests (S26-12), Wishlist and Events (S27-03), keys unique", () => {
+    expect(CHECKLIST_TEMPLATES).toHaveLength(12);
     const keys = CHECKLIST_TEMPLATES.map((template) => template.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -64,7 +64,17 @@ describe("checklist validation", () => {
 
   it("turns an empty note into none", () => {
     expect(checklistItemInputSchema.parse({ text: "Milk", note: " " })).toEqual(
-      { text: "Milk", note: null, url: null, priceCents: null },
+      { text: "Milk", note: null, url: null, priceCents: null, date: null },
     );
+  });
+
+  // sprint-27-tasks.md S27-03
+  it("takes a real day or none", () => {
+    const date = (value: string) =>
+      checklistItemInputSchema.safeParse({ text: "Concert", date: value });
+    expect(date("2026-12-27").data?.date).toBe("2026-12-27");
+    expect(date("").data?.date).toBeNull();
+    expect(date("2026-02-30").success).toBe(false);
+    expect(date("27/12").success).toBe(false);
   });
 });
