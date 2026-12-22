@@ -1,12 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { checklistService } from "@/features/checklists/checklist.service";
+import { tellOthers } from "@/features/checklists/checklist-news.service";
+import { revalidateLists } from "@/features/checklists/revalidate-lists";
 import {
   ChecklistFullError,
   ChecklistNotFoundError,
+  ChecklistOwnerOnlyError,
   InvalidChecklistError,
 } from "@/features/checklists/checklist.errors";
 
@@ -22,17 +24,10 @@ export type ChecklistFormState = {
 export type ChecklistActionState =
   { status: "success" } | { status: "error"; message: string };
 
-function revalidateLists(checklistId?: string) {
-  revalidatePath("/lists");
-  revalidatePath("/dashboard");
-  if (checklistId) revalidatePath(`/lists/${checklistId}`);
-  // S25-05 — a task's page shows its list too.
-  revalidatePath("/tasks/[id]", "page");
-}
-
 function known(error: unknown): ChecklistActionState | null {
   if (
     error instanceof ChecklistNotFoundError ||
+    error instanceof ChecklistOwnerOnlyError ||
     error instanceof InvalidChecklistError ||
     error instanceof ChecklistFullError
   ) {
@@ -106,7 +101,10 @@ export async function updateChecklistAction(
     if (error instanceof InvalidChecklistError) {
       return { status: "error", message: error.message, field: error.field };
     }
-    if (error instanceof ChecklistNotFoundError) {
+    if (
+      error instanceof ChecklistNotFoundError ||
+      error instanceof ChecklistOwnerOnlyError
+    ) {
       return { status: "error", message: error.message };
     }
     throw error;
@@ -121,6 +119,17 @@ export async function setChecklistPinnedAction(
 ) {
   return act(
     (userId) => checklistService.setPinned(userId, checklistId, pinned),
+    checklistId,
+  );
+}
+
+/** S27-05 — this person's Telegram messages about a shared list. */
+export async function setChecklistNotifyAction(
+  checklistId: string,
+  notify: boolean,
+) {
+  return act(
+    (userId) => checklistService.setNotify(userId, checklistId, notify),
     checklistId,
   );
 }
@@ -160,36 +169,60 @@ export async function addChecklistItemsAction(
   checklistId: string,
   text: string,
   price = "",
-): Promise<ChecklistActionState & { added?: number }> {
-  let added = 0;
+  date = "",
+): Promise<ChecklistActionState & { links?: string[] }> {
+  let links: string[] = [];
   const result = await act(async (userId) => {
-    added = await checklistService.addItems(userId, checklistId, text, price);
+    ({ links } = await checklistService.addItems(
+      userId,
+      checklistId,
+      text,
+      price,
+      date,
+    ));
+    // S27-06 — links are told once their pages gave them names.
+    if (links.length === 0) tellOthers(userId, checklistId);
   }, checklistId);
-  return result.status === "success" ? { ...result, added } : result;
+  return result.status === "success" ? { ...result, links } : result;
 }
 
 /** S26-12 — `price` as typed ("49,99"), `url` as typed; "" — none. */
 export async function updateChecklistItemAction(
   itemId: string,
-  fields: { text: string; note: string; url: string; price: string },
+  fields: {
+    text: string;
+    note: string;
+    url: string;
+    price: string;
+    date: string;
+  },
 ) {
-  return act((userId) =>
-    checklistService.updateItem(userId, itemId, {
+  return act(async (userId) => {
+    const checklistId = await checklistService.updateItem(userId, itemId, {
       text: fields.text,
       note: fields.note,
       url: fields.url,
       priceCents: fields.price,
-    }),
-  );
+      date: fields.date,
+    });
+    tellOthers(userId, checklistId);
+    return checklistId;
+  });
 }
 
 export async function setChecklistItemCheckedAction(
   itemId: string,
   checked: boolean,
 ) {
-  return act((userId) =>
-    checklistService.setItemChecked(userId, itemId, checked),
-  );
+  return act(async (userId) => {
+    const checklistId = await checklistService.setItemChecked(
+      userId,
+      itemId,
+      checked,
+    );
+    if (checked) tellOthers(userId, checklistId);
+    return checklistId;
+  });
 }
 
 export async function deleteChecklistItemAction(itemId: string) {

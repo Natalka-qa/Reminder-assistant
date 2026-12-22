@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { NewsDot } from "@/components/checklists/news-dot";
 import { GroupedRows } from "@/components/ui/grouped-rows";
 import {
   progressLabel,
@@ -16,6 +17,7 @@ export function PinnedLists({
     title: string;
     icon: string;
     progress: ChecklistProgress;
+    news: boolean;
   }[];
 }) {
   if (lists.length === 0) return null;
@@ -33,6 +35,7 @@ export function PinnedLists({
           <span className="text-text-primary min-w-0 flex-1 truncate text-[15px]">
             {list.title}
           </span>
+          {list.news && <NewsDot />}
           <span className="text-text-secondary shrink-0 text-[15px] tabular-nums">
             {progressLabel(list.progress)}
           </span>

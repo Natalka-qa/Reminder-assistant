@@ -5,6 +5,7 @@ import {
   type InlineButton,
   type InlineKeyboard,
 } from "./bot-messages";
+import { itemDateLabel } from "@/features/checklists/item-date";
 import {
   checklistTotals,
   formatMoney,
@@ -31,6 +32,8 @@ export type ChatItem = {
   /** sprint-26-tasks.md S26-12 — in the list's currency. */
   priceCents?: number | null;
   url?: string | null;
+  /** sprint-27-tasks.md S27-03 — "YYYY-MM-DD". */
+  date?: string | null;
 };
 
 /** Links shown under a list in the chat; the rest are in the app. */
@@ -129,6 +132,7 @@ export function listButtons(
       text: cut(
         [
           `${item.checked ? "✓" : "○"} ${item.text}`,
+          item.date ? itemDateLabel(item.date) : null,
           item.priceCents != null
             ? formatMoney(item.priceCents, options.currency ?? "EUR")
             : null,
@@ -180,3 +184,53 @@ export function addedItemsMessage(added: number, list: ChatList): string {
 }
 
 export const LIST_GONE_MESSAGE = "This list is gone.";
+
+// sprint-27-tasks.md S27-02 — someone shares a list with this person; they
+// join or decline on the Lists screen.
+export function inviteMessage(
+  from: string,
+  list: { title: string; icon: string },
+): string {
+  return `<b>${escapeHtml(from)}</b> wants to share a list with you: ${list.icon} <b>${escapeHtml(list.title)}</b>.`;
+}
+
+export function inviteButtons(appUrl: string): InlineKeyboard {
+  return {
+    inline_keyboard: [[openAppButton("Join or decline", appUrl, "/lists")]],
+  };
+}
+
+// S27-05 — others changed a list shared with this person.
+export type ListChange = {
+  who: string;
+  verb: "added" | "edited" | "bought" | "ticked off";
+  items: string[];
+};
+
+/** Item names in one line; the rest are "and 3 more". */
+const NEWS_ITEMS_MAX = 5;
+
+/** "✨ Wishlist", then "Boris added Candle, Book" — a line for each. */
+export function listNewsMessage(
+  list: { title: string; icon: string },
+  changes: ListChange[],
+): string {
+  return [
+    `${list.icon} <b>${escapeHtml(list.title)}</b>`,
+    ...changes.map(({ who, verb, items }) => {
+      const names = items
+        .slice(0, NEWS_ITEMS_MAX)
+        .map((text) => escapeHtml(cut(text, 80)))
+        .join(", ");
+      const more = items.length - NEWS_ITEMS_MAX;
+      const person = who.charAt(0).toUpperCase() + who.slice(1);
+      return `${escapeHtml(person)} ${verb} ${names}${more > 0 ? ` and ${more} more` : ""}`;
+    }),
+  ].join("\n");
+}
+
+export function listNewsButtons(id: string, appUrl: string): InlineKeyboard {
+  return {
+    inline_keyboard: [[openAppButton("Open", appUrl, `/lists/${id}`)]],
+  };
+}

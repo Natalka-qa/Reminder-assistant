@@ -3,6 +3,7 @@ import {
   CHECKLIST_ITEM_TEXT_MAX,
   CHECKLIST_ITEMS_PER_ADD,
 } from "@/lib/validation/checklist";
+import { nameFromUrl } from "./link-name";
 import { takeExtras } from "./money";
 
 // sprint-25-tasks.md — pure helpers for list items, shared by the app and
@@ -30,7 +31,11 @@ function item(raw: string): NewItem | null {
   if (!unmarked) return null;
   // S26-12 — "Lego — €49.99 https://…": the link and the price first, so
   // what's left splits into text and note as before.
-  const { rest: trimmed, url, priceCents } = takeExtras(unmarked);
+  const { rest, url, priceCents } = takeExtras(unmarked);
+  // sprint-27-tasks.md S27-06 — a link alone is an item too, named from it.
+  if (!rest && url)
+    return { text: nameFromUrl(url), note: null, url, priceCents };
+  const trimmed = rest;
   if (!trimmed) return null;
   const dash = NOTE_DASH.exec(trimmed);
   const text = (dash ? trimmed.slice(0, dash.index) : trimmed).trim();
@@ -132,11 +137,25 @@ export type EditorItem = {
   priceCents: number | null;
   checked: boolean;
   sortOrder: number;
+  /** S27-03 — "YYYY-MM-DD"; null — none. */
+  date: string | null;
+  /** S27-03 — "Bought by Boris · Dec 22" on a shared list; null — none. */
+  byline: string | null;
+  /** S27-04 — the last thing someone else did to it (itemNews). */
+  news: { at: string; label: string } | null;
 };
 
-export function editorItems(items: readonly EditorItem[]): EditorItem[] {
-  return items.map(
-    ({ id, text, note, url, priceCents, checked, sortOrder }) => ({
+/** `about` — who did what to each, on a shared list (checklist-byline.ts). */
+export function editorItems<T extends Omit<EditorItem, "byline" | "news">>(
+  items: readonly T[],
+  about: (item: T) => Pick<EditorItem, "byline" | "news"> = () => ({
+    byline: null,
+    news: null,
+  }),
+): EditorItem[] {
+  return items.map((item) => {
+    const { id, text, note, url, priceCents, checked, sortOrder, date } = item;
+    return {
       id,
       text,
       note,
@@ -144,14 +163,13 @@ export function editorItems(items: readonly EditorItem[]): EditorItem[] {
       priceCents,
       checked,
       sortOrder,
-    }),
-  );
+      date,
+      ...about(item),
+    };
+  });
 }
 
-/**
- * A key that changes whenever the server's items do: the editor drops its
- * own copy and shows these.
- */
+/** Changes whenever the server's items do: the editor then takes them. */
 export function editorVersion(items: readonly EditorItem[]): string {
   return items
     .map((item) =>
@@ -163,6 +181,9 @@ export function editorVersion(items: readonly EditorItem[]): string {
         item.note,
         item.url,
         item.priceCents,
+        item.date,
+        item.byline,
+        item.news?.at,
       ].join("\u0001"),
     )
     .join("|");

@@ -24,7 +24,7 @@ import {
   unarchiveChecklistAction,
 } from "@/features/checklists/actions";
 
-// sprint-25-tasks.md S25-02 — under a list: Share (the list as text),
+// sprint-25-tasks.md S25-02 — under a list: Send as text (Share list until S27-02),
 // Pin to Home (решение 3), Archive (items kept, it can come back from
 // Lists) and Delete, after asking.
 export function ChecklistEndActions({
@@ -33,6 +33,8 @@ export function ChecklistEndActions({
   pinned,
   archived,
   shareText,
+  canDelete,
+  shared,
 }: {
   checklistId: string;
   title: string;
@@ -40,6 +42,10 @@ export function ChecklistEndActions({
   archived: boolean;
   /** The list as plain text (share-text.ts). */
   shareText: string;
+  /** S27-02 — the owner's; a member leaves instead (checklist-people). */
+  canDelete: boolean;
+  /** Others have it too: deleting takes it from them. */
+  shared: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -113,7 +119,7 @@ export function ChecklistEndActions({
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" onClick={share} className="h-11 px-5">
         <Share aria-hidden className="size-4" strokeWidth={2} />
-        Share list
+        Send as text
       </Button>
       {!archived && (
         <Button
@@ -133,35 +139,38 @@ export function ChecklistEndActions({
       >
         {archived ? "Restore list" : "Archive"}
       </Button>
-      <AlertDialog>
-        <AlertDialogTrigger
-          render={
-            <Button variant="ghost" className="text-overdue-ink h-11 px-5" />
-          }
-          disabled={pending}
-        >
-          Delete
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Every item goes too, and tasks linked to it lose the link. To keep
-              it, archive it instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={pending}
-              onClick={remove}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canDelete && (
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <Button variant="ghost" className="text-overdue-ink h-11 px-5" />
+            }
+            disabled={pending}
+          >
+            Delete
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Every item goes too, and tasks linked to it lose the link.
+                {shared && " Everyone it's shared with loses it as well."} To
+                keep it, archive it instead.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={pending}
+                onClick={remove}
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

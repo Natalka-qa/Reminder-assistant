@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { CHECKLIST_TITLE_MAX } from "@/lib/validation/checklist";
 import type { ChecklistFormState } from "@/features/checklists/actions";
 import { CHECKLIST_TEMPLATES } from "@/features/checklists/checklist-templates";
+import { EVENTS_ICON } from "@/features/checklists/item-date";
 import { CURRENCIES, DEFAULT_CURRENCY } from "@/features/checklists/money";
 
 // sprint-25-tasks.md S25-02 — a list's name and icon: the new-list page
@@ -23,6 +24,8 @@ export const CHECKLIST_ICONS = [
   "💊",
   "🏠",
   "🎁",
+  "✨",
+  EVENTS_ICON,
   "📚",
   "✅",
   "⭐",

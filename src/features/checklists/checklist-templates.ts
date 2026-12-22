@@ -1,6 +1,8 @@
 // sprint-25-tasks.md решение 6 — what a new list can start from: a name,
 // an icon and a few starter items the user can delete.
 
+import { EVENTS_ICON } from "./item-date";
+
 export type ChecklistTemplate = {
   key: string;
   title: string;
@@ -54,6 +56,9 @@ export const CHECKLIST_TEMPLATES: readonly ChecklistTemplate[] = [
     ],
   },
   { key: "gifts", title: "Gifts", icon: "🎁", items: [] },
+  // sprint-27-tasks.md S27-03 — to share: what to buy, where to go.
+  { key: "wishlist", title: "Wishlist", icon: "✨", items: [] },
+  { key: "events", title: "Events", icon: EVENTS_ICON, items: [] },
   // sprint-26-tasks.md S26-12 — with a price and the lab's link per test.
   { key: "lab-tests", title: "Lab tests", icon: "🧪", items: [] },
   { key: "to-read", title: "To read & watch", icon: "📚", items: [] },

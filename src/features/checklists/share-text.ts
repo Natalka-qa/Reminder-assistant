@@ -1,3 +1,4 @@
+import { itemDateLabel } from "./item-date";
 import { checklistTotals, formatMoney, totalsLabel } from "./money";
 
 // A list as plain text — for Notes, a message, a friend. Pasted back into
@@ -14,11 +15,14 @@ type ShareItem = {
   url: string | null;
   priceCents: number | null;
   checked: boolean;
+  date?: string | null;
 };
 
 /** "☐ Lego — red — €49.99 https://…": the items in the order given. */
 export function shareItemLine(item: ShareItem, currency: string): string {
-  const body = [item.text, item.note].filter(Boolean).join(" — ");
+  const body = [item.text, item.date && itemDateLabel(item.date), item.note]
+    .filter(Boolean)
+    .join(" — ");
   const extras = [
     item.priceCents === null ? null : formatMoney(item.priceCents, currency),
     item.url,

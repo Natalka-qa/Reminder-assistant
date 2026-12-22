@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendarDate } from "@/lib/date/calendar-date";
 import {
   CURRENCY_CODES,
   PRICE_MAX_CENTS,
@@ -41,6 +42,20 @@ const note = z
   .nullable()
   .default(null);
 
+// S27-03 — a real day, "YYYY-MM-DD"; "" or nothing — none.
+export const itemDateSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? null : value))
+  .refine((value) => {
+    if (value === null) return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    return calendarDate(year, month, day) !== null;
+  }, "Pick a day from the calendar.")
+  .nullable()
+  .default(null);
+
 export const checklistItemInputSchema = z.object({
   text: z
     .string()
@@ -74,6 +89,7 @@ export const checklistItemInputSchema = z.object({
       .nullable()
       .default(null),
   ),
+  date: itemDateSchema,
 });
 
 export type ChecklistItemInput = z.infer<typeof checklistItemInputSchema>;

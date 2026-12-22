@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy — Reminder" };
 // against the schema and the outbound calls, not aspirational.
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="September 25, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 22, 2026">
       <p className="text-text-primary text-[15px] leading-[1.65]">
         Reminder is a personal scheduling assistant: you keep your tasks and
         reminders in it, and it reminds you about them. This page explains what
@@ -28,6 +28,13 @@ export default function PrivacyPage() {
             date, time, duration, priority, flexibility, repeat rule), their
             history (done, skipped, snoozed), your reminder settings and time
             zone, your habits and your lists (their names and items).
+          </li>
+          <li>
+            <strong>Shared lists</strong>, only if you share one or join one —
+            who is on the list, who added, changed or ticked off each item and
+            when, and the email address you invite. An invitation is kept until
+            it&apos;s accepted, declined or cancelled, whether or not that
+            address has an account.
           </li>
           <li>
             <strong>Reminders</strong> — when each reminder is due and whether
@@ -112,6 +119,36 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection heading="Lists you share">
+        <p>
+          Your lists are private until you invite someone. A person who joins
+          sees that list — its items, notes, links, prices and dates, and who
+          added, changed or ticked off each one — and can change its items. They
+          don&apos;t see your tasks, habits or other lists.
+        </p>
+        <p>
+          The person you invite sees your name and email address; the
+          list&apos;s owner sees the name and email address of everyone who
+          joins. Others on the list see your name. If someone on the list has
+          connected Telegram, our bot tells them there who changed what; each
+          person can turn that off for a list.
+        </p>
+        <p>
+          The owner can remove a person, and anyone can leave. What they added
+          stays on the list. If the owner deletes the list or their account, it
+          is gone for everyone.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Links in lists">
+        <p>
+          When you add a link by itself to a list, our server opens that page
+          once to read the product&apos;s name and price. The shop sees a
+          request from our server, with nothing about you except the link
+          itself.
+        </p>
+      </LegalSection>
+
       <LegalSection heading="Who else is involved">
         <p>
           These services process data on our behalf, only for the purpose given:
@@ -128,8 +165,8 @@ export default function PrivacyPage() {
             (your email address and the reminder text).
           </li>
           <li>
-            <strong>Telegram</strong> — delivers reminders to your chat, if you
-            connected it.
+            <strong>Telegram</strong> — delivers reminders and news of shared
+            lists to your chat, if you connected it.
           </li>
           <li>
             <strong>Google</strong> — sign-in with Google, and Google Calendar
