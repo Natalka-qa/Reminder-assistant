@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useTransition,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,14 @@ import {
   AnyTimeRowWithBusy,
   DatesBlock,
 } from "@/components/calendar/any-time-row";
+import { CycleDayPanel } from "@/components/cycle/cycle-day-panel";
+import type { CalendarCycle } from "@/features/cycle/cycle-marks";
+import {
+  CYCLE_DAY_WORDS,
+  cycleKinds,
+  type CycleDayKind,
+} from "@/features/cycle/cycle-view";
+import { CycleRing } from "@/components/calendar/cycle-ring";
 import { WeekEventBlock } from "@/components/calendar/week-event-block";
 import {
   formatMinutes,
@@ -80,6 +89,7 @@ const MOBILE = { hourHeight: 64, minHeight: 46 };
 // § 2.4 — an hour label this close to now would collide with the now label.
 const NOW_LABEL_CLEARANCE_MINUTES = 20;
 
+type Kinds = Map<string, CycleDayKind>;
 type Range = { startHour: number; endHour: number };
 
 function hoursOf(range: Range): number[] {
@@ -98,6 +108,8 @@ export function WeekCalendar({
   nowMinutes,
   timezone,
   busy,
+  cycle,
+  hint,
 }: {
   title: string;
   subtitle: string;
@@ -108,6 +120,10 @@ export function WeekCalendar({
   timezone: string;
   /** Google busy time, streamed in after the tasks (sprint-17 п.5). */
   busy: Promise<CalendarBusy>;
+  /** sprint-29-tasks.md S29-02 — null while it's off in Settings. */
+  cycle: CalendarCycle | null;
+  /** S29-05 — a question about it, from the server. */
+  hint: ReactNode;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(initialSelected);
@@ -159,6 +175,26 @@ export function WeekCalendar({
   useWheelDays(root, shiftDay);
 
   const selectedDay = days.find((day) => day.date === selected) ?? days[0];
+  // The weeks beside it too, for the strip's swipe.
+  const kinds = useMemo(
+    () =>
+      cycleKinds(
+        cycle,
+        clock.date,
+        shiftDate(days[0].date, -7),
+        shiftDate(days[0].date, 13),
+      ),
+    [cycle, clock.date, days],
+  );
+  // By day: another day starts with its details closed.
+  const cyclePanel = cycle && (
+    <CycleDayPanel
+      key={selectedDay.date}
+      cycle={cycle}
+      date={selectedDay.date}
+      today={clock.date}
+    />
+  );
 
   return (
     <div ref={root} className="flex flex-col gap-6">
@@ -172,6 +208,7 @@ export function WeekCalendar({
         prevHref={`/calendar?date=${shiftDate(selected, -7)}`}
         nextHref={`/calendar?date=${shiftDate(selected, 7)}`}
       />
+      {hint}
       <Suspense fallback={null}>
         <GoogleBusyNote
           busy={busy}
@@ -180,6 +217,7 @@ export function WeekCalendar({
         />
       </Suspense>
       <div className="hidden lg:block">
+        {cyclePanel && <div className="mb-4 max-w-[560px]">{cyclePanel}</div>}
         <DesktopWeek
           days={days}
           selected={selected}
@@ -187,6 +225,7 @@ export function WeekCalendar({
           clock={clock}
           range={range}
           busy={busy}
+          kinds={kinds}
         />
       </div>
       <div className="lg:hidden">
@@ -200,6 +239,8 @@ export function WeekCalendar({
           clock={clock}
           range={range}
           busy={busy}
+          cyclePanel={cyclePanel}
+          kinds={kinds}
         />
       </div>
     </div>
@@ -213,6 +254,7 @@ function DesktopWeek({
   clock,
   range,
   busy,
+  kinds,
 }: {
   days: CalendarDay[];
   selected: string;
@@ -220,6 +262,7 @@ function DesktopWeek({
   clock: ZonedClock;
   range: Range;
   busy: Promise<CalendarBusy>;
+  kinds: Kinds;
 }) {
   const laidOut = useMemo(
     () =>
@@ -272,6 +315,7 @@ function DesktopWeek({
             selected={day.date === selected}
             today={day.date === clock.date}
             onSelect={onSelect}
+            kind={kinds.get(day.date)}
           />
         ))}
       </div>
@@ -394,6 +438,8 @@ function MobileWeek({
   clock,
   range,
   busy,
+  cyclePanel,
+  kinds,
 }: {
   days: CalendarDay[];
   selectedDay: CalendarDay;
@@ -404,6 +450,8 @@ function MobileWeek({
   clock: ZonedClock;
   range: Range;
   busy: Promise<CalendarBusy>;
+  cyclePanel: ReactNode;
+  kinds: Kinds;
 }) {
   const events = useMemo(
     () =>
@@ -478,6 +526,7 @@ function MobileWeek({
             weekStart={shiftDate(days[0].date, -7)}
             selected={shiftDate(selectedDay.date, -7)}
             today={clock.date}
+            kinds={kinds}
           />
           <div className="grid grid-cols-7 gap-0.5">
             {days.map((day) => (
@@ -488,6 +537,7 @@ function MobileWeek({
                 selected={day.date === selectedDay.date}
                 today={day.date === clock.date}
                 onSelect={onSelect}
+                kind={kinds.get(day.date)}
               />
             ))}
           </div>
@@ -496,6 +546,7 @@ function MobileWeek({
             weekStart={shiftDate(days[0].date, 7)}
             selected={shiftDate(selectedDay.date, 7)}
             today={clock.date}
+            kinds={kinds}
           />
         </div>
       </div>
@@ -528,6 +579,7 @@ function MobileWeek({
           </Suspense>
         </div>
 
+        {cyclePanel}
         <DatesBlock dates={selectedDay.dates} />
         <AnyTimeBlock day={selectedDay} />
 
@@ -597,11 +649,13 @@ function NeighbourWeek({
   weekStart,
   selected,
   today,
+  kinds,
 }: {
   side: "previous" | "next";
   weekStart: string;
   selected: string;
   today: string;
+  kinds: Kinds;
 }) {
   return (
     <div
@@ -634,6 +688,7 @@ function NeighbourWeek({
             selected={date === selected}
             today={date === today}
             onSelect={() => {}}
+            kind={kinds.get(date)}
           />
         );
       })}
@@ -648,18 +703,21 @@ function DayCell({
   selected,
   today,
   onSelect,
+  kind,
 }: {
   day: CalendarDay;
   variant: "desktop" | "mobile";
   selected: boolean;
   today: boolean;
   onSelect: (date: string) => void;
+  /** S29-03 — the cycle on this day. */
+  kind: CycleDayKind | undefined;
 }) {
   return (
     <button
       type="button"
       onClick={() => onSelect(day.date)}
-      aria-label={`${dayNameWithDates(day)} · ${day.countsLabel}${selected ? " · selected" : ""}`}
+      aria-label={`${dayNameWithDates(day)} · ${day.countsLabel}${kind ? ` · ${CYCLE_DAY_WORDS[kind]}` : ""}${selected ? " · selected" : ""}`}
       className={cn(
         "focus-visible:ring-ring flex min-w-0 flex-col items-center gap-1 py-2.5 transition-colors duration-(--dur-2) outline-none focus-visible:ring-2",
         variant === "desktop" ? "rounded-t-[10px]" : "rounded-[12px]",
@@ -674,19 +732,22 @@ function DayCell({
       >
         {day.weekdayShort}
       </span>
-      <span
-        className={cn(
-          "relative flex size-[30px] items-center justify-center rounded-full border text-[16px] tabular-nums transition-colors duration-(--dur-2)",
-          today ? "border-accent-line" : "border-transparent",
-          selected || today
-            ? "text-accent-text font-semibold"
-            : day.isPast
-              ? "text-calendar-quiet-text"
-              : "text-text-primary",
-        )}
-      >
-        {day.dayNumber}
-        <DateMark dates={day.dates} />
+      <span className="relative">
+        <CycleRing kind={kind} />
+        <span
+          className={cn(
+            "relative flex size-[30px] items-center justify-center rounded-full border text-[16px] tabular-nums transition-colors duration-(--dur-2)",
+            today ? "border-accent-line" : "border-transparent",
+            selected || today
+              ? "text-accent-text font-semibold"
+              : day.isPast && kind !== "period"
+                ? "text-calendar-quiet-text"
+                : "text-text-primary",
+          )}
+        >
+          {day.dayNumber}
+          <DateMark dates={day.dates} />
+        </span>
       </span>
       <BusyLine level={day.busyLevel} />
     </button>

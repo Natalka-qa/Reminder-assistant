@@ -144,6 +144,7 @@
   --color-home-insight-border: var(--home-insight-border);
   --color-home-insight-eyebrow: var(--home-insight-eyebrow);
   --color-home-muted-rose: var(--home-muted-rose);
+  --color-cycle: var(--cycle);
   --color-home-overdue-dot-bg: var(--home-overdue-dot-bg);
   --color-home-overdue-dot-border: var(--home-overdue-dot-border);
   --color-home-dot-idle-border: var(--home-dot-idle-border);
@@ -497,6 +498,8 @@
   --home-insight-eyebrow: #6b8994;
   /* alsoNowLine text, overdue card's "Overdue since ..." sub-line. */
   --home-muted-rose: #8c6a6c;
+  /* sprint-29-tasks.md S29-03 — the cycle's days: pink in every season. */
+  --cycle: #b25e6e;
   --home-overdue-dot-bg: #b9757c;
   --home-overdue-dot-border: #a8666d;
   /* Idle (not done/important/upcoming) indicator dot border throughout
@@ -683,6 +686,7 @@
   --home-insight-border: #362b24;
   --home-insight-eyebrow: #9c9992;
   --home-muted-rose: #b5ada5;
+  --cycle: #dd97a2;
   --home-overdue-dot-bg: #a0504a;
   --home-overdue-dot-border: #8e3e37;
   --home-dot-idle-border: #5a4d44;

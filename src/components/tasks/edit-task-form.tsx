@@ -35,6 +35,7 @@ import {
   recurringOverlapNotice,
   type EditTaskValues,
 } from "@/features/tasks/edit-task-fields";
+import { useCycleQuestion } from "@/components/cycle/use-cycle-question";
 import { RoseNotice } from "@/components/tasks/task-fields/shared";
 import {
   OverlapNotice,
@@ -228,6 +229,14 @@ export function EditTaskForm({
   }
   const hint = repeatHint(fields.repeat, fields.date, today, fields.time);
 
+  // S29-04 — a new day or name may land on likely period days.
+  const cycleQuestion = useCycleQuestion({
+    state,
+    dispatch: formAction,
+    keepLabel: "Save anyway",
+    onMove: ({ date }) => setField("date", date),
+  });
+
   function handleTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // As in New task: Enter saves, Shift+Enter is a new line.
     if (
@@ -244,9 +253,10 @@ export function EditTaskForm({
 
   return (
     <form
-      action={formAction}
       onSubmit={(event) => {
-        if (!canSave) event.preventDefault();
+        event.preventDefault();
+        if (!canSave || pending) return;
+        cycleQuestion.submit(new FormData(event.currentTarget));
       }}
       aria-label="Edit task"
       className="flex w-full max-w-[560px] flex-col gap-[30px]"
@@ -421,6 +431,7 @@ export function EditTaskForm({
         cancelHref={`/tasks/${taskId}`}
         blockedHint="The task needs a title."
       />
+      {cycleQuestion.dialog}
     </form>
   );
 }

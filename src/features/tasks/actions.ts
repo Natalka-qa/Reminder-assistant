@@ -13,6 +13,13 @@ import {
   repeatShapeFields,
   timeStringSchema,
 } from "@/lib/validation/task";
+import { cyclePlanningService } from "@/features/cycle/cycle-planning.service";
+import {
+  cycleChoiceOf,
+  mergeWarnings,
+  type CycleChoice,
+  type CycleWarning,
+} from "@/features/cycle/cycle-planning";
 import { taskDraftService } from "@/features/task-drafts/task-draft.service";
 import { taskService } from "@/features/tasks/task.service";
 import {
@@ -43,10 +50,12 @@ export type BusySummary = {
 };
 
 export type TaskActionState = {
-  status: "idle" | "success" | "error" | "conflict";
+  status: "idle" | "success" | "error" | "conflict" | "cycle";
   message?: string;
   conflicts?: ConflictSummary[];
   busy?: BusySummary[];
+  /** S29-04 — nothing saved yet: ask about the likely period days. */
+  cycle?: CycleWarning;
 };
 
 // Set on the redirect to /tasks/[id] when Google Calendar couldn't be
@@ -61,6 +70,19 @@ function returnToOf(formData: FormData): string | null {
     /^\/calendar\?date=\d{4}-\d{2}-\d{2}$/.test(value)
     ? value
     : null;
+}
+
+/** S29-04 — the answer to the cycle question, once the task is saved. */
+async function applyCycleChoice(
+  user: { id: string; timezone: string },
+  taskId: string,
+  choice: CycleChoice | null,
+) {
+  if (choice === "keep") {
+    await cyclePlanningService.keepAnyway(user.id, taskId);
+  } else if (choice === "move-days") {
+    await cyclePlanningService.moveSeriesDays(user.id, user.timezone, taskId);
+  }
 }
 
 function readTaskForm(formData: FormData) {
@@ -139,9 +161,18 @@ export async function createTaskAction(
     return { status: "error", message: "Not signed in." };
   }
 
+  const choice = cycleChoiceOf(formData.get("cycleChoice"));
   let taskId: string;
   let calendarUnavailable: boolean;
   try {
+    if (!choice) {
+      const cycle = await cyclePlanningService.check(
+        user.id,
+        user.timezone,
+        taskService.plannedNew(user.timezone, readTaskForm(formData)),
+      );
+      if (cycle) return { status: "cycle", cycle };
+    }
     const { task, ...result } = await taskService.createTask(
       user.id,
       user.timezone,
@@ -158,6 +189,8 @@ export async function createTaskAction(
     }
     throw error;
   }
+
+  await applyCycleChoice(user, taskId, choice);
 
   // sprint-24-tasks.md решение 3 — saved from a picture's draft: done with.
   const draftId = formData.get("draftId");
@@ -200,9 +233,28 @@ export async function createTasksAction(
     };
   }
 
+  const choice = cycleChoiceOf(formData.get("cycleChoice"));
   try {
+    if (!choice) {
+      const warnings = await Promise.all(
+        parsed.data.map((input) =>
+          cyclePlanningService.check(
+            user.id,
+            user.timezone,
+            taskService.plannedNew(user.timezone, input),
+          ),
+        ),
+      );
+      const cycle = mergeWarnings(warnings.filter((one) => one !== null));
+      if (cycle) return { status: "cycle", cycle };
+    }
     for (const input of parsed.data) {
-      await taskService.createTask(user.id, user.timezone, input);
+      const { task } = await taskService.createTask(
+        user.id,
+        user.timezone,
+        input,
+      );
+      await applyCycleChoice(user, task.id, choice);
     }
   } catch (error) {
     if (error instanceof TaskValidationError) {
@@ -225,8 +277,21 @@ export async function updateTaskAction(
     return { status: "error", message: "Not signed in." };
   }
 
+  const choice = cycleChoiceOf(formData.get("cycleChoice"));
   let calendarUnavailable: boolean;
   try {
+    if (!choice) {
+      const planned = await taskService.plannedEdit(
+        user.id,
+        taskId,
+        user.timezone,
+        readTaskForm(formData),
+      );
+      const cycle =
+        planned &&
+        (await cyclePlanningService.check(user.id, user.timezone, planned));
+      if (cycle) return { status: "cycle", cycle };
+    }
     ({ calendarUnavailable } = await taskService.updateTask(
       user.id,
       taskId,
@@ -246,6 +311,7 @@ export async function updateTaskAction(
     throw error;
   }
 
+  await applyCycleChoice(user, taskId, choice);
   revalidateTaskPaths(taskId);
   redirect(
     `/tasks/${taskId}${calendarUnavailable ? CALENDAR_UNAVAILABLE_QUERY : ""}`,

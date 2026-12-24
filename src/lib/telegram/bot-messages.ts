@@ -363,6 +363,8 @@ export function createdButtons(task: {
   appUrl: string;
   time: string | null;
   recurring: boolean;
+  /** S29-06 — the day may not suit; `moveLabel` null — nowhere to move. */
+  unsuitable?: { moveLabel: string | null } | null;
 }): InlineKeyboard {
   const fix: InlineButton[] = [];
   if (task.time && task.time < "23:00") {
@@ -375,6 +377,20 @@ export function createdButtons(task: {
     });
   }
   const rows: InlineButton[][] = fix.length > 0 ? [fix] : [];
+  if (task.unsuitable) {
+    const { moveLabel } = task.unsuitable;
+    const answers: InlineButton[] = [
+      { text: "Keep it", callback_data: buttonData("ckeep", task.id) },
+    ];
+    if (moveLabel) {
+      answers.unshift({
+        text: moveLabel,
+        callback_data: buttonData("cmove", task.id),
+        style: "success",
+      });
+    }
+    rows.unshift(answers);
+  }
   rows.push([
     {
       text: "Undo",

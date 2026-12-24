@@ -355,6 +355,17 @@ Birthdays, anniversaries and other days that come back every year (sprint-28-tas
 - **Reminders** at 09:00 in your time zone on the day, every year, and once more 1, 3 or 7 days ahead if you choose. They go out on the `/api/cron/send-notifications` run by the same channels and retries as tasks' reminders (see "Reminders"); after an outage, up to 21:00 that day. With no email and no Telegram, only Home shows the day. A date saved after 09:00 on its own day isn't reminded of until next time.
 - Stored as `ImportantDate` (`remindedOn`, `remindFailures` — the day last reminded and its failed tries).
 
+## Cycle
+
+Marking periods in the Calendar, with a forecast learned from them (sprint-29-tasks.md). Off for everyone until switched on in **Settings → Cycle**; health data, so it's read only for its owner and never logged.
+
+- **Marking.** Calendar, Week: the selected day has **Period started** / **Period ended** and **How I feel** (flow, cramps, headache, mood, energy). Past periods are added in Settings → Cycle; three or four are enough to learn from.
+- **Forecast** (`features/cycle/cycle-forecast.ts`, no AI): a weighted median of the last 6 cycles; the range is as wide as the cycles are uneven. Under 3 cycles it starts from the usual lengths in Settings ("still learning"). Marked days are filled, expected ones dashed, possible ones faint. No fertile days: not a contraceptive.
+- **Asked before saving.** A massage, a pool, a gynaecologist's visit on a likely day: **Move to …**, **Create anyway** or **Pick another day** — in New task, Edit and when dragged to another day. What counts is found by the title in English, Russian, Ukrainian and Spanish (`cycle-activities.ts`); groups are switched, and own words added, in Settings → Cycle. A task added in Telegram is saved first, then the bot offers **Move to …** / **Keep it**.
+- **Hints** on Home and in the Calendar, one at a time: "Did your period start?", "Has your period ended?", a task that is now on a likely day, an unusual cycle. **Patterns** ("Headaches often come 1–2 days before your period") once something has come back in 3 cycles.
+- **A reminder 2 days before**, off by default, at 09:00 in your time zone (up to 21:00 after an outage), once a cycle, on the `/api/cron/send-notifications` run by the same channels and retries as other reminders. What goes to Telegram and email never names the reason.
+- **Delete all cycle data** in Settings → Cycle removes everything. Stored as `CycleSettings`, `Period`, `CycleDayLog`, `CycleTaskAck`, `CycleHintDismissal`.
+
 ## Home: the assistant's message
 
 The card under the greeting ("From your assistant") is on Home every day, empty days too, above the habits. Its headline and a few sentences read the day as it is (`assistant-message.ts`):
