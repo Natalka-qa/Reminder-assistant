@@ -34,6 +34,7 @@ import {
   AnyTimeBlock,
   AnyTimeRow,
   AnyTimeRowWithBusy,
+  DatesBlock,
 } from "@/components/calendar/any-time-row";
 import { WeekEventBlock } from "@/components/calendar/week-event-block";
 import {
@@ -42,7 +43,11 @@ import {
   timelineRange,
   type CalendarBusy,
 } from "@/features/scheduling/calendar-layout";
-import type { CalendarDay } from "@/features/scheduling/calendar-view";
+import {
+  dayNameWithDates,
+  type CalendarDay,
+} from "@/features/scheduling/calendar-view";
+import { DateMark } from "@/components/calendar/date-mark";
 import {
   droppableDates,
   edgeDay,
@@ -523,6 +528,7 @@ function MobileWeek({
           </Suspense>
         </div>
 
+        <DatesBlock dates={selectedDay.dates} />
         <AnyTimeBlock day={selectedDay} />
 
         <div className="flex pt-2">
@@ -622,6 +628,7 @@ function NeighbourWeek({
               countsLabel: "",
               events: [],
               anyTime: [],
+              dates: [],
             }}
             variant="mobile"
             selected={date === selected}
@@ -652,7 +659,7 @@ function DayCell({
     <button
       type="button"
       onClick={() => onSelect(day.date)}
-      aria-label={`${day.label} · ${day.countsLabel}${selected ? " · selected" : ""}`}
+      aria-label={`${dayNameWithDates(day)} · ${day.countsLabel}${selected ? " · selected" : ""}`}
       className={cn(
         "focus-visible:ring-ring flex min-w-0 flex-col items-center gap-1 py-2.5 transition-colors duration-(--dur-2) outline-none focus-visible:ring-2",
         variant === "desktop" ? "rounded-t-[10px]" : "rounded-[12px]",
@@ -669,7 +676,7 @@ function DayCell({
       </span>
       <span
         className={cn(
-          "flex size-[30px] items-center justify-center rounded-full border text-[16px] tabular-nums transition-colors duration-(--dur-2)",
+          "relative flex size-[30px] items-center justify-center rounded-full border text-[16px] tabular-nums transition-colors duration-(--dur-2)",
           today ? "border-accent-line" : "border-transparent",
           selected || today
             ? "text-accent-text font-semibold"
@@ -679,6 +686,7 @@ function DayCell({
         )}
       >
         {day.dayNumber}
+        <DateMark dates={day.dates} />
       </span>
       <BusyLine level={day.busyLevel} />
     </button>

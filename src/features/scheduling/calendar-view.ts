@@ -3,6 +3,7 @@ import type { Flexibility, Priority } from "@prisma/client";
 import type { OccurrenceStatus } from "@/lib/db/types";
 import { formatDuration } from "@/lib/format";
 import { shiftDate } from "@/lib/date/calendar-date";
+import type { DateOnDay } from "@/features/important-dates/important-date";
 import {
   busyLevel,
   formatMinutes,
@@ -149,11 +150,24 @@ export type CalendarDay = {
   events: CalendarEvent[];
   /** CALENDAR_V2_UPDATE.md § 2.3 — tasks without a time (sprint-18 п.19). */
   anyTime: CalendarEvent[];
+  /** sprint-28-tasks.md S28-03 — birthdays and other yearly dates; not
+   * tasks, so not in the counts or the busy line. */
+  dates: DateOnDay[];
 };
 
 export function dayCountsLabel(total: number, fixed: number): string {
   if (total === 0) return "Nothing planned";
   return `${total} ${total === 1 ? "task" : "tasks"} · ${fixed} fixed · ${total - fixed} flexible`;
+}
+
+/** A day's name for a screen reader: "Friday, Sep 25 · Olya, Turns 35". */
+export function dayNameWithDates(day: CalendarDay): string {
+  return [
+    day.label,
+    ...day.dates.map(({ title, years }) =>
+      years ? `${title}, ${years}` : title,
+    ),
+  ].join(" · ");
 }
 
 function toEvent(
@@ -232,6 +246,7 @@ export function buildCalendarDays(
   occurrences: CalendarOccurrenceInput[],
   /** The user's local minutes now — for a deadline already passed today. */
   nowMinutes: number | null = null,
+  yearlyDates: DateOnDay[] = [],
 ): CalendarDay[] {
   return dates.map((date) => {
     const own = occurrences
@@ -257,6 +272,7 @@ export function buildCalendarDays(
       anyTime: own
         .filter((o) => !o.hasTime)
         .map((o) => toEvent(o, today, nowMinutes)),
+      dates: yearlyDates.filter((yearly) => yearly.date === date),
     };
   });
 }

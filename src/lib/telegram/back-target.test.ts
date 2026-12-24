@@ -45,6 +45,9 @@ describe("backTarget", () => {
     ["/settings/day", "/settings"],
     ["/progress/habits/new", "/progress"],
     ["/progress/how", "/progress"],
+    ["/calendar/dates", "/calendar"],
+    ["/calendar/dates/new", "/calendar/dates"],
+    ["/calendar/dates/abc", "/calendar/dates"],
     ["/progress/habits/abc", "/progress"],
   ])("%s falls back to %s without history", (path, parent) => {
     expect(backTarget(path)).toBe(parent);

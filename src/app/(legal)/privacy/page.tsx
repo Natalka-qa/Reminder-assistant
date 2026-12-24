@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy — Reminder" };
 // against the schema and the outbound calls, not aspirational.
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="December 22, 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="December 24, 2026">
       <p className="text-text-primary text-[15px] leading-[1.65]">
         Reminder is a personal scheduling assistant: you keep your tasks and
         reminders in it, and it reminds you about them. This page explains what
@@ -27,7 +27,9 @@ export default function PrivacyPage() {
             <strong>What you add</strong> — your tasks (title, description,
             date, time, duration, priority, flexibility, repeat rule), their
             history (done, skipped, snoozed), your reminder settings and time
-            zone, your habits and your lists (their names and items).
+            zone, your habits, your lists (their names and items), and the
+            birthdays and other yearly dates you add (a name, the day, and the
+            year if you give it).
           </li>
           <li>
             <strong>Shared lists</strong>, only if you share one or join one —

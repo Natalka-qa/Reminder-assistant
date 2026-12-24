@@ -33,7 +33,17 @@ export function CalendarHeader({
         <h1 className="font-display text-text-primary text-[42px] leading-none font-light">
           {title}
         </h1>
-        <p className="text-calendar-quiet-text text-[14px]">{subtitle}</p>
+        <p className="text-calendar-quiet-text text-[14px]">
+          {subtitle}
+          <span aria-hidden> · </span>
+          {/* sprint-28-tasks.md S28-02 — the yearly dates' list. */}
+          <Link
+            href="/calendar/dates"
+            className="text-accent-text relative font-medium after:absolute after:-inset-x-2 after:-inset-y-[12px]"
+          >
+            Birthdays &amp; dates
+          </Link>
+        </p>
       </div>
       <div className="flex items-center gap-4">
         <nav aria-label="Calendar view" className="flex gap-4">

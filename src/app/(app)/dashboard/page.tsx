@@ -28,6 +28,8 @@ import { exampleLanguage, taskExamples } from "@/features/onboarding/examples";
 import { DueNotificationsToast } from "@/components/notifications/due-notifications-toast";
 import { habitService } from "@/features/habits/habit.service";
 import { checklistService } from "@/features/checklists/checklist.service";
+import { importantDateService } from "@/features/important-dates/important-date.service";
+import { TodayDates } from "@/components/important-dates/today-dates";
 import { PinnedLists } from "@/components/checklists/pinned-lists";
 import { GroupedRows, GroupedRow } from "@/components/ui/grouped-rows";
 import { DailyStrip } from "@/components/habits/daily-strip";
@@ -110,6 +112,7 @@ export default async function DashboardPage() {
     daily,
     pinnedLists,
     week,
+    todayDates,
   ] = user
     ? await Promise.all([
         dashboardService.getTodayTasks(user.id, timezone),
@@ -119,8 +122,13 @@ export default async function DashboardPage() {
         habitService.getDaily(user.id, timezone, new Date()),
         checklistService.getPinned(user.id),
         analyticsService.getRecentActivity(user.id, timezone),
+        importantDateService.getBetween(
+          user.id,
+          now.toISODate()!,
+          now.toISODate()!,
+        ),
       ])
-    : [[], [], null, null, null, [], null];
+    : [[], [], null, null, null, [], null, []];
 
   const snoozedIds = [...todayTasks, ...overdueTasks]
     .filter((occurrence) => occurrence.status === "SNOOZED")
@@ -247,6 +255,7 @@ export default async function DashboardPage() {
         ) : (
           <HomeAssistant {...assistantProps} />
         ))}
+      <TodayDates dates={todayDates} />
       {daily && <DailyStrip key={daily.today} daily={daily} />}
       {/* No habit yet: an invitation instead (backlog.md, 2026-10-07);
           after "Not now", one line (2026-10-08). */}

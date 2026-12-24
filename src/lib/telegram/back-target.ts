@@ -22,6 +22,10 @@ export function backTarget(pathname: string): string | null {
   if (path === "/inbox" || path === "/settings/day") return "/settings";
 
   const parts = path.split("/").filter(Boolean);
+  // sprint-28-tasks.md S28-04 — the yearly dates, new and one of them.
+  if (parts[0] === "calendar" && parts[1] === "dates" && parts.length <= 3) {
+    return parts.length === 3 ? "/calendar/dates" : "/calendar";
+  }
   if (path === "/progress/how") return "/progress";
   // /progress/habits/new and /progress/habits/<id>.
   if (parts[0] === "progress" && parts[1] === "habits" && parts.length === 3) {

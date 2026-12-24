@@ -80,18 +80,19 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  accounts      Account[]
-  sessions      Session[]
-  tasks         Task[]
-  occurrences   TaskOccurrence[]
-  notifications Notification[]
-  habits        Habit[]
-  taskDrafts    TaskDraft[]
-  checklists    Checklist[]
-  sharedLists   ChecklistMember[]
-  itemsAdded    ChecklistItem[]   @relation("ItemAddedBy")
-  itemsChecked  ChecklistItem[]   @relation("ItemCheckedBy")
-  itemsEdited   ChecklistItem[]   @relation("ItemEditedBy")
+  accounts       Account[]
+  sessions       Session[]
+  tasks          Task[]
+  occurrences    TaskOccurrence[]
+  notifications  Notification[]
+  habits         Habit[]
+  taskDrafts     TaskDraft[]
+  checklists     Checklist[]
+  sharedLists    ChecklistMember[]
+  itemsAdded     ChecklistItem[]   @relation("ItemAddedBy")
+  itemsChecked   ChecklistItem[]   @relation("ItemCheckedBy")
+  itemsEdited    ChecklistItem[]   @relation("ItemEditedBy")
+  importantDates ImportantDate[]
 }
 
 model Account {
@@ -494,4 +495,42 @@ model ChecklistInvite {
 
   @@unique([checklistId, email])
   @@index([email])
+}
+
+// sprint-28-tasks.md — a birthday, an anniversary or another day that comes
+// back every year. Not a task: nothing to mark done, never overdue.
+model ImportantDate {
+  id     String @id @default(cuid())
+  userId String
+
+  title String
+  kind  ImportantDateKind @default(BIRTHDAY)
+  // A calendar day, no time or zone. February 29 is kept as it is; in other
+  // years it falls on the 28th (important-date.ts).
+  month Int
+  day   Int
+  // The year it first happened, for "turns 35"; null — not known.
+  year  Int?
+
+  // One more reminder this many days ahead (1, 3 or 7); null — only on the
+  // day itself.
+  remindDaysBefore Int?
+  // S28-04 — the user's local "YYYY-MM-DD" a reminder was last taken up for,
+  // so one day never brings two; and how many tries failed that day (0 —
+  // sent, or being sent now), for the next run to try again.
+  remindedOn       String?
+  remindFailures   Int     @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+enum ImportantDateKind {
+  BIRTHDAY
+  ANNIVERSARY
+  OTHER
 }

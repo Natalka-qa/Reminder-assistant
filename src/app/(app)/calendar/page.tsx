@@ -1,5 +1,6 @@
 import { verifySession, getCurrentUser } from "@/lib/auth/dal";
 import { utcToZoned, zonedNow } from "@/lib/date";
+import { importantDateService } from "@/features/important-dates/important-date.service";
 import { calendarService } from "@/features/scheduling/calendar.service";
 import {
   buildCalendarDays,
@@ -80,14 +81,13 @@ export default async function CalendarPage({
 
   if (firstOf(params.view) === "month") {
     const [year, month] = selected.split("-").map(Number);
-    const occurrences = user
-      ? await calendarService.getMonthOccurrences(
-          user.id,
-          timezone,
-          year,
-          month,
-        )
-      : [];
+    const dates = monthDates(selected);
+    const [occurrences, yearlyDates] = user
+      ? await Promise.all([
+          calendarService.getMonthOccurrences(user.id, timezone, year, month),
+          importantDateService.getBetween(user.id, dates[0], dates.at(-1)!),
+        ])
+      : [[], []];
     const { title, subtitle } = monthTitle(selected);
     return (
       <div data-layout="calendar">
@@ -95,10 +95,11 @@ export default async function CalendarPage({
           title={title}
           subtitle={subtitle}
           days={buildCalendarDays(
-            monthDates(selected),
+            dates,
             today,
             occurrences.map((o) => toCalendarInput(o, timezone)),
             now.hour * 60 + now.minute,
+            yearlyDates,
           )}
           leadingBlanks={monthLeadingBlanks(selected)}
           selected={selected}
@@ -110,14 +111,18 @@ export default async function CalendarPage({
   }
 
   const weekStart = mondayOf(selected);
+  const dates = weekDates(weekStart);
   // Started before the tasks are awaited and handed over unawaited: the
   // week renders without waiting for Google (sprint-17-tasks.md п.5).
   const busy = user
-    ? calendarService.getBusy(user.id, timezone, weekDates(weekStart))
+    ? calendarService.getBusy(user.id, timezone, dates)
     : Promise.resolve({ status: "off" as const });
-  const occurrences = user
-    ? await calendarService.getWeekOccurrences(user.id, timezone, weekStart)
-    : [];
+  const [occurrences, yearlyDates] = user
+    ? await Promise.all([
+        calendarService.getWeekOccurrences(user.id, timezone, weekStart),
+        importantDateService.getBetween(user.id, dates[0], dates.at(-1)!),
+      ])
+    : [[], []];
 
   return (
     <div data-layout="calendar">
@@ -128,10 +133,11 @@ export default async function CalendarPage({
         title={weekTitle(weekStart, mondayOf(today))}
         subtitle={weekRangeLabel(weekStart)}
         days={buildCalendarDays(
-          weekDates(weekStart),
+          dates,
           today,
           occurrences.map((o) => toCalendarInput(o, timezone)),
           now.hour * 60 + now.minute,
+          yearlyDates,
         )}
         initialSelected={selected}
         today={today}
