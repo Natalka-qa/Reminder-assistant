@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { HATCH, allDayDates } from "@/components/calendar/google-busy";
 import type { CalendarBusy } from "@/features/scheduling/calendar-layout";
+import type { DateOnDay } from "@/features/important-dates/important-date";
 import type { CalendarDay } from "@/features/scheduling/calendar-view";
 
 type Range = { startHour: number; endHour: number };
@@ -42,7 +43,10 @@ export function AnyTimeRow({
   range: Range;
   busyAllDay: Set<string>;
 }) {
-  if (!days.some((day) => day.anyTime.length > 0) && busyAllDay.size === 0) {
+  if (
+    !days.some((day) => day.anyTime.length > 0 || day.dates.length > 0) &&
+    busyAllDay.size === 0
+  ) {
     return null;
   }
   return (
@@ -65,6 +69,26 @@ export function AnyTimeRow({
               aria-label={`${day.label} · any time`}
               className="flex min-w-0 flex-col gap-1.5 px-1.5 py-2.5"
             >
+              {day.dates.map((date) => (
+                <li key={date.id} className="min-w-0">
+                  <Link
+                    href={date.href}
+                    className={cn(
+                      "text-text-primary line-clamp-2 leading-[1.3] font-medium break-normal hover:underline",
+                      isSelected ? "text-[12px]" : "text-[11px]",
+                    )}
+                  >
+                    <span aria-hidden>{date.icon} </span>
+                    {date.title}
+                    {date.years && (
+                      <span className="text-calendar-quiet-text font-normal">
+                        {" "}
+                        · {date.years}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
               {day.anyTime.map((event) => (
                 <li key={event.occurrenceId} className="min-w-0">
                   <Link
@@ -106,6 +130,37 @@ export function AnyTimeRow({
         })}
       </div>
     </div>
+  );
+}
+
+/** sprint-28-tasks.md S28-03 — the day's birthdays and other yearly dates:
+ * on the phone above its tasks, and in the month's summary. */
+export function DatesBlock({ dates }: { dates: DateOnDay[] }) {
+  if (dates.length === 0) return null;
+  return (
+    <ul aria-label="Dates" className="flex flex-col">
+      {dates.map((date) => (
+        <li key={date.id}>
+          <Link
+            href={date.href}
+            className="text-text-primary flex min-h-11 items-center gap-2 text-[14px] leading-[1.3] hover:underline"
+          >
+            <span aria-hidden className="text-[16px]">
+              {date.icon}
+            </span>
+            <span className="min-w-0 break-words">
+              {date.title}
+              {date.years && (
+                <span className="text-calendar-quiet-text">
+                  {" "}
+                  · {date.years}
+                </span>
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

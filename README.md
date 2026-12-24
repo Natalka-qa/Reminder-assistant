@@ -345,6 +345,16 @@ Things to tick off — groceries, packing, a workout — that aren't tasks: no t
 - **In Telegram** — `/lists`, the **Lists** key and a button under a reminder (see "Telegram bot").
 - Stored as `Checklist` (title, icon, currency, and the owner's pin, order, archive, last visit and Telegram switch), `ChecklistItem` (text, note, link, price, date, checked, order, who and when), `ChecklistMember` (a joined person and their own pin, order, archive, visit and switch), `ChecklistInvite` (by email), `Task.checklistId`.
 
+## Birthdays and dates
+
+Birthdays, anniversaries and other days that come back every year (sprint-28-tasks.md) — kept apart from tasks: nothing to mark done, never overdue.
+
+- **Where.** Calendar → **Birthdays & dates**: the soonest first, "Thu, Jan 14 · Turns 35 — In 21 days". A date has a kind (🎂 / 💍 / ⭐), a name, a day and month, and a year if you know it. Private to you.
+- **February 29** falls on the 28th in other years. A first year still ahead (a wedding next summer) shows nothing before it.
+- **In the Calendar** an icon by the number, and the name above the day's tasks (in the "Any time" row on a wide screen); **on Home** only today's. They don't count as tasks.
+- **Reminders** at 09:00 in your time zone on the day, every year, and once more 1, 3 or 7 days ahead if you choose. They go out on the `/api/cron/send-notifications` run by the same channels and retries as tasks' reminders (see "Reminders"); after an outage, up to 21:00 that day. With no email and no Telegram, only Home shows the day. A date saved after 09:00 on its own day isn't reminded of until next time.
+- Stored as `ImportantDate` (`remindedOn`, `remindFailures` — the day last reminded and its failed tries).
+
 ## Home: the assistant's message
 
 The card under the greeting ("From your assistant") is on Home every day, empty days too, above the habits. Its headline and a few sentences read the day as it is (`assistant-message.ts`):

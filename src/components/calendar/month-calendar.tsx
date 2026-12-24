@@ -4,12 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { BusyLine } from "@/components/calendar/busy-line";
+import { DatesBlock } from "@/components/calendar/any-time-row";
+import { DateMark } from "@/components/calendar/date-mark";
 import { CalendarHeader } from "@/components/calendar/calendar-header";
 import {
   BUSY_LEVEL_WORDS,
   blockTone,
 } from "@/features/scheduling/calendar-layout";
-import type { CalendarDay } from "@/features/scheduling/calendar-view";
+import {
+  dayNameWithDates,
+  type CalendarDay,
+} from "@/features/scheduling/calendar-view";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // § 4 — the summary lists this many tasks, then "+N more".
@@ -124,14 +129,14 @@ function MonthCell({
   return (
     <Link
       href={`/calendar?date=${day.date}`}
-      aria-label={`${day.label} · ${count} ${count === 1 ? "task" : "tasks"} · ${BUSY_LEVEL_WORDS[day.busyLevel]}${selected ? " · selected" : ""}`}
+      aria-label={`${dayNameWithDates(day)} · ${count} ${count === 1 ? "task" : "tasks"} · ${BUSY_LEVEL_WORDS[day.busyLevel]}${selected ? " · selected" : ""}`}
       onMouseEnter={() => onPreview(day.date)}
       onFocus={() => onPreview(day.date)}
       className="group border-border-soft flex h-[60px] flex-col items-center justify-center gap-1.5 border-t outline-none"
     >
       <span
         className={cn(
-          "group-focus-visible:ring-ring flex size-8 items-center justify-center rounded-full border text-[15px] tabular-nums group-focus-visible:ring-2",
+          "group-focus-visible:ring-ring relative flex size-8 items-center justify-center rounded-full border text-[15px] tabular-nums group-focus-visible:ring-2",
           selected
             ? "bg-burgundy border-accent-line text-on-accent font-semibold"
             : day.isToday
@@ -142,6 +147,7 @@ function MonthCell({
         )}
       >
         {day.dayNumber}
+        <DateMark dates={day.dates} />
       </span>
       <BusyLine level={day.busyLevel} />
     </Link>
@@ -165,6 +171,7 @@ function DaySummary({ day }: { day: CalendarDay }) {
           {day.countsLabel}
         </p>
       </div>
+      <DatesBlock dates={day.dates} />
       {shown.length > 0 && (
         <ul className="flex flex-col gap-[9px]">
           {shown.map((event) => {

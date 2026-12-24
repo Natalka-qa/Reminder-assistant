@@ -4,6 +4,7 @@ import {
   sendDueHabitReminders,
   sendDueSummaries,
 } from "@/features/telegram/telegram-summary.service";
+import { sendDueDateReminders } from "@/features/important-dates/date-reminder.service";
 import { env } from "@/lib/env";
 import { withConnectionRetry } from "@/lib/db/connection-error";
 
@@ -45,7 +46,19 @@ export async function GET(request: Request) {
     } catch (error) {
       console.error("telegram habit reminders failed:", error);
     }
-    return Response.json({ sent: sent.length, summaries, habitReminders });
+    // sprint-28-tasks.md S28-04 — birthdays and anniversaries, likewise.
+    let dateReminders = 0;
+    try {
+      dateReminders = await sendDueDateReminders(now);
+    } catch (error) {
+      console.error("date reminders failed:", error);
+    }
+    return Response.json({
+      sent: sent.length,
+      summaries,
+      habitReminders,
+      dateReminders,
+    });
   } catch (error) {
     console.error("send-notifications cron failed:", error);
     return Response.json(

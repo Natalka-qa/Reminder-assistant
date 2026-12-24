@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCalendarDays,
   dayCountsLabel,
+  dayNameWithDates,
   monthDates,
   monthLeadingBlanks,
   monthTitle,
@@ -121,6 +122,26 @@ describe("buildCalendarDays", () => {
       "late",
     ]);
     expect(days[1].countsLabel).toBe("2 tasks · 2 fixed · 0 flexible");
+  });
+
+  it("puts a yearly date on its day without counting it as a task", () => {
+    const olya = {
+      id: "olya",
+      date: "2026-09-23",
+      title: "Olya",
+      icon: "🎂",
+      years: "Turns 35",
+      href: "/calendar/dates/olya",
+    };
+    const days = buildCalendarDays(week, today, [], null, [olya]);
+    expect(days.map((day) => day.dates.length)).toEqual([0, 0, 1, 0, 0, 0, 0]);
+    expect(days[2]).toMatchObject({
+      countsLabel: "Nothing planned",
+      busyLevel: 0,
+    });
+    expect(dayNameWithDates(days[2])).toBe(
+      "Wednesday, Sep 23 · Olya, Turns 35",
+    );
   });
 
   it("doesn't count daily routines towards the busy line", () => {
