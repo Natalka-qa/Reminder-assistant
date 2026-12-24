@@ -54,6 +54,32 @@ export const occurrenceRepository = {
     return db.taskOccurrence.updateMany({ where, data });
   },
 
+  /** Open ones starting in the range, the soonest first, with their task. */
+  findOpenBetween(userId: string, from: Date, to: Date) {
+    return prisma.taskOccurrence.findMany({
+      where: {
+        userId,
+        task: { active: true },
+        status: { in: ["SCHEDULED", "SNOOZED"] },
+        scheduledStart: { gte: from, lt: to },
+      },
+      orderBy: { scheduledStart: "asc" },
+      select: {
+        id: true,
+        scheduledStart: true,
+        task: {
+          select: {
+            id: true,
+            title: true,
+            hasTime: true,
+            durationMinutes: true,
+            recurrenceRule: true,
+          },
+        },
+      },
+    });
+  },
+
   findByTaskId(taskId: string, userId: string, db: Db = prisma) {
     return db.taskOccurrence.findMany({
       where: { taskId, userId },

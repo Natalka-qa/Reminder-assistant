@@ -18,6 +18,8 @@
 // pressed, "lshow" sends it as a new one (under a reminder), "lback" is
 // back to /lists ("all"), "ltog" ticks or unticks an item, "ladd" asks
 // for items — list ids, an item id for "ltog".
+// sprint-29-tasks.md S29-06 — a new task on a day that may not suit:
+// "cmove" to the day offered, "ckeep" where it is — task ids.
 export const BUTTON_ACTIONS = [
   "done",
   "snooze15",
@@ -44,6 +46,8 @@ export const BUTTON_ACTIONS = [
   "lback",
   "ltog",
   "ladd",
+  "cmove",
+  "ckeep",
 ] as const;
 
 export type ButtonAction = (typeof BUTTON_ACTIONS)[number];

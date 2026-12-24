@@ -7,6 +7,7 @@ describe("isNestedPath", () => {
     "/tasks/abc/edit",
     "/tasks/new",
     "/inbox",
+    "/settings/cycle",
     "/progress/habits/new",
     "/progress/habits/abc",
   ])("%s is nested — Back is shown", (path) => {

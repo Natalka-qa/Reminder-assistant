@@ -1,8 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import type { CalendarCycle } from "@/features/cycle/cycle-marks";
+import {
+  CYCLE_DAY_WORDS,
+  cycleKinds,
+  cycleLabel,
+  type CycleDayKind,
+  type CycleLabel,
+} from "@/features/cycle/cycle-view";
+import { CycleRing } from "@/components/calendar/cycle-ring";
 import { BusyLine } from "@/components/calendar/busy-line";
 import { DatesBlock } from "@/components/calendar/any-time-row";
 import { DateMark } from "@/components/calendar/date-mark";
@@ -33,6 +42,9 @@ export function MonthCalendar({
   selected,
   prevHref,
   nextHref,
+  today,
+  cycle,
+  hint,
 }: {
   title: string;
   subtitle: string;
@@ -41,10 +53,19 @@ export function MonthCalendar({
   selected: string;
   prevHref: string;
   nextHref: string;
+  today: string;
+  /** sprint-29-tasks.md S29-03 — null while it's off in Settings. */
+  cycle: CalendarCycle | null;
+  /** S29-05 — a question about it, from the server. */
+  hint: ReactNode;
 }) {
   const [previewed, setPreviewed] = useState<string | null>(null);
   const summaryDay =
     days.find((day) => day.date === (previewed ?? selected)) ?? days[0];
+  const kinds = useMemo(
+    () => cycleKinds(cycle, today, days[0].date, days[days.length - 1].date),
+    [cycle, today, days],
+  );
   const trailingBlanks = (7 - ((leadingBlanks + days.length) % 7)) % 7;
 
   return (
@@ -59,6 +80,7 @@ export function MonthCalendar({
         prevHref={prevHref}
         nextHref={nextHref}
       />
+      {hint}
 
       {/* Grid 400 + gap 36 + summary 220: side by side from 656px, where
           the summary drops 26px to line up with the first row of dates. */}
@@ -94,6 +116,7 @@ export function MonthCalendar({
                 day={day}
                 selected={day.date === selected}
                 onPreview={setPreviewed}
+                kind={kinds.get(day.date)}
               />
             ))}
             {Array.from({ length: trailingBlanks }, (_, index) => (
@@ -108,11 +131,39 @@ export function MonthCalendar({
             The longer the line, the fuller the day. Tap a date to open its
             week.
           </p>
+          {kinds.size > 0 && <CycleLegend />}
         </div>
 
-        <DaySummary day={summaryDay} />
+        <DaySummary
+          day={summaryDay}
+          cycleLabel={cycle && cycleLabel(cycle, summaryDay.date, today)}
+        />
       </div>
     </div>
+  );
+}
+
+const LEGEND: { kind: CycleDayKind; label: string }[] = [
+  { kind: "period", label: "Period" },
+  { kind: "expected", label: "Expected" },
+  { kind: "possible", label: "Possible" },
+];
+
+function CycleLegend() {
+  return (
+    <ul
+      aria-label="Cycle marks"
+      className="text-calendar-quiet-text flex flex-wrap gap-x-5 gap-y-1 text-[12px]"
+    >
+      {LEGEND.map(({ kind, label }) => (
+        <li key={kind} className="flex items-center gap-2.5 pl-[3px]">
+          <span className="relative size-2.5">
+            <CycleRing kind={kind} />
+          </span>
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -120,34 +171,39 @@ function MonthCell({
   day,
   selected,
   onPreview,
+  kind,
 }: {
   day: CalendarDay;
   selected: boolean;
   onPreview: (date: string) => void;
+  kind: CycleDayKind | undefined;
 }) {
   const count = day.events.length;
   return (
     <Link
       href={`/calendar?date=${day.date}`}
-      aria-label={`${dayNameWithDates(day)} · ${count} ${count === 1 ? "task" : "tasks"} · ${BUSY_LEVEL_WORDS[day.busyLevel]}${selected ? " · selected" : ""}`}
+      aria-label={`${dayNameWithDates(day)} · ${count} ${count === 1 ? "task" : "tasks"} · ${BUSY_LEVEL_WORDS[day.busyLevel]}${kind ? ` · ${CYCLE_DAY_WORDS[kind]}` : ""}${selected ? " · selected" : ""}`}
       onMouseEnter={() => onPreview(day.date)}
       onFocus={() => onPreview(day.date)}
       className="group border-border-soft flex h-[60px] flex-col items-center justify-center gap-1.5 border-t outline-none"
     >
-      <span
-        className={cn(
-          "group-focus-visible:ring-ring relative flex size-8 items-center justify-center rounded-full border text-[15px] tabular-nums group-focus-visible:ring-2",
-          selected
-            ? "bg-burgundy border-accent-line text-on-accent font-semibold"
-            : day.isToday
-              ? "border-accent-line text-accent-text font-semibold"
-              : day.isPast
-                ? "text-calendar-quiet-text border-transparent"
-                : "text-text-primary border-transparent",
-        )}
-      >
-        {day.dayNumber}
-        <DateMark dates={day.dates} />
+      <span className="relative">
+        <CycleRing kind={kind} />
+        <span
+          className={cn(
+            "group-focus-visible:ring-ring relative flex size-8 items-center justify-center rounded-full border text-[15px] tabular-nums group-focus-visible:ring-2",
+            selected
+              ? "bg-burgundy border-accent-line text-on-accent font-semibold"
+              : day.isToday
+                ? "border-accent-line text-accent-text font-semibold"
+                : day.isPast && kind !== "period"
+                  ? "text-calendar-quiet-text border-transparent"
+                  : "text-text-primary border-transparent",
+          )}
+        >
+          {day.dayNumber}
+          <DateMark dates={day.dates} />
+        </span>
       </span>
       <BusyLine level={day.busyLevel} />
     </Link>
@@ -156,7 +212,13 @@ function MonthCell({
 
 // § 4 — the previewed (or selected) day: label, counts, its first tasks by
 // time, and a way into its week.
-function DaySummary({ day }: { day: CalendarDay }) {
+function DaySummary({
+  day,
+  cycleLabel,
+}: {
+  day: CalendarDay;
+  cycleLabel: CycleLabel | null;
+}) {
   // Tasks without a time last, as "Any time" (sprint-18-tasks.md п.19).
   const all = [...day.events, ...day.anyTime];
   const shown = all.slice(0, SUMMARY_LIMIT);
@@ -171,6 +233,16 @@ function DaySummary({ day }: { day: CalendarDay }) {
           {day.countsLabel}
         </p>
       </div>
+      {cycleLabel && (
+        <p className="text-text-primary text-[14px]">
+          {cycleLabel.title}
+          {cycleLabel.detail && (
+            <span className="text-calendar-quiet-text block text-[12px]">
+              {cycleLabel.detail}
+            </span>
+          )}
+        </p>
+      )}
       <DatesBlock dates={day.dates} />
       {shown.length > 0 && (
         <ul className="flex flex-col gap-[9px]">

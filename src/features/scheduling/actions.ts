@@ -19,6 +19,13 @@ import {
   type SnoozeOption,
 } from "@/features/notifications/notification.service";
 import { z } from "zod";
+import { formatDateInZone } from "@/lib/date";
+import { cyclePlanningService } from "@/features/cycle/cycle-planning.service";
+import {
+  cycleChoiceOf,
+  type CycleWarning,
+  type LocalMoment,
+} from "@/features/cycle/cycle-planning";
 import { dateStringSchema, timeStringSchema } from "@/lib/validation/task";
 import {
   slotService,
@@ -27,9 +34,40 @@ import {
 } from "@/features/scheduling/slot.service";
 
 export type OccurrenceActionState = {
-  status: "idle" | "success" | "error";
+  status: "idle" | "success" | "error" | "cycle";
   message?: string;
+  /** S29-04 — nothing saved yet: ask about the likely period days. */
+  cycle?: CycleWarning;
 };
+
+/** S29-04 — one day going to another; null — nothing to ask. */
+async function cycleWarningForMove(
+  user: { id: string; timezone: string },
+  occurrenceId: string,
+  target: LocalMoment & { durationMinutes?: number },
+): Promise<CycleWarning | null> {
+  const occurrence = await occurrenceService.getOccurrence(
+    user.id,
+    occurrenceId,
+  );
+  if (!occurrence) return null;
+  const { task, scheduledStart } = occurrence;
+  // Only its hour changes: the day was already chosen.
+  if (
+    formatDateInZone(scheduledStart, user.timezone, "yyyy-LL-dd") ===
+    target.date
+  ) {
+    return null;
+  }
+  return cyclePlanningService.check(user.id, user.timezone, {
+    title: task.title,
+    dates: [target.date],
+    time: target.time,
+    durationMinutes: target.durationMinutes ?? task.durationMinutes,
+    series: false,
+    taskId: task.id,
+  });
+}
 
 function revalidateOccurrencePaths(taskId: string) {
   revalidatePath("/dashboard");
@@ -230,6 +268,12 @@ export async function rescheduleOccurrenceAction(
     };
   }
 
+  const choice = cycleChoiceOf(formData.get("cycleChoice"));
+  if (!choice) {
+    const cycle = await cycleWarningForMove(user, occurrenceId, parsed.data);
+    if (cycle) return { status: "cycle", cycle };
+  }
+
   let taskId: string;
   try {
     ({ taskId } = await occurrenceService.rescheduleOccurrence(
@@ -249,6 +293,9 @@ export async function rescheduleOccurrenceAction(
     throw error;
   }
 
+  if (choice === "keep") {
+    await cyclePlanningService.keepAnyway(user.id, taskId);
+  }
   revalidateOccurrencePaths(taskId);
   redirect(`/tasks/${taskId}?occurrence=${occurrenceId}`);
 }
@@ -271,6 +318,8 @@ export type MoveOccurrenceResult =
       recurring: boolean;
       overlapTitles: string[];
       overlapsGoogle: boolean;
+      /** S29-04 — a period is likely that day. */
+      cycle: CycleWarning | null;
     }
   | { status: "error"; message: string };
 
@@ -283,6 +332,8 @@ export async function moveOccurrenceAction(
   date: string,
   time: string,
   confirmed = false,
+  /** S29-04 — confirmed after the cycle question: not asked again. */
+  keepDespiteCycle = false,
 ): Promise<MoveOccurrenceResult> {
   const user = await getCurrentUser();
   if (!user) return { status: "error", message: "Not signed in." };
@@ -291,6 +342,12 @@ export async function moveOccurrenceAction(
     return { status: "error", message: "Couldn't read where it goes." };
   }
   try {
+    // Moving to another day is always asked about, so this has its place in
+    // that question.
+    const cycle =
+      confirmed === true
+        ? null
+        : await cycleWarningForMove(user, occurrenceId, parsed.data);
     const outcome = await occurrenceService.moveOccurrence(
       user.id,
       occurrenceId,
@@ -305,7 +362,11 @@ export async function moveOccurrenceAction(
         recurring: outcome.recurring,
         overlapTitles: outcome.overlapTitles,
         overlapsGoogle: outcome.overlapsGoogle,
+        cycle,
       };
+    }
+    if (confirmed === true && keepDespiteCycle === true) {
+      await cyclePlanningService.keepAnyway(user.id, outcome.taskId);
     }
     revalidateOccurrencePaths(outcome.taskId);
     return {

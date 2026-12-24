@@ -5,6 +5,7 @@ import { daySummary } from "@/features/user/day-summary";
 import { isTelegramEnabled } from "@/lib/telegram/telegram.config";
 import { googleCalendarService } from "@/features/google-calendar/google-calendar.service";
 import { isGoogleCalendarEnabled } from "@/lib/google-calendar/google-calendar.config";
+import { cycleService } from "@/features/cycle/cycle.service";
 import { SectionLabel } from "@/components/ui/section-label";
 import {
   DEFAULT_REMINDER_PREFERENCES,
@@ -33,6 +34,7 @@ export default async function SettingsPage() {
     user && isGoogleCalendarEnabled()
       ? await googleCalendarService.getConnectionStatus(user.id)
       : null;
+  const cycleOn = user ? await cycleService.isEnabled(user.id) : false;
 
   return (
     <div className="flex flex-col gap-6">
@@ -109,6 +111,13 @@ export default async function SettingsPage() {
           label="Progress"
           hint="Your habits, and how your days go"
           href="/progress"
+        />
+        {/* sprint-29-tasks.md S29-02 — off until switched on there. */}
+        <GroupedRow
+          label="Cycle"
+          hint="Mark your period in the calendar"
+          value={cycleOn ? "On" : "Off"}
+          href="/settings/cycle"
         />
         <GroupedRow
           label="Sent reminders"

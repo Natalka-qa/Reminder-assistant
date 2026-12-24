@@ -30,6 +30,7 @@ import { habitService } from "@/features/habits/habit.service";
 import { checklistService } from "@/features/checklists/checklist.service";
 import { importantDateService } from "@/features/important-dates/important-date.service";
 import { TodayDates } from "@/components/important-dates/today-dates";
+import { CycleHintSlot } from "@/components/cycle/cycle-hint-slot";
 import { PinnedLists } from "@/components/checklists/pinned-lists";
 import { GroupedRows, GroupedRow } from "@/components/ui/grouped-rows";
 import { DailyStrip } from "@/components/habits/daily-strip";
@@ -255,6 +256,13 @@ export default async function DashboardPage() {
         ) : (
           <HomeAssistant {...assistantProps} />
         ))}
+      {/* sprint-29-tasks.md S29-05 — may ask Google for a free day, so the
+          page doesn't wait for it. */}
+      {user && (
+        <Suspense fallback={null}>
+          <CycleHintSlot userId={user.id} timezone={timezone} />
+        </Suspense>
+      )}
       <TodayDates dates={todayDates} />
       {daily && <DailyStrip key={daily.today} daily={daily} />}
       {/* No habit yet: an invitation instead (backlog.md, 2026-10-07);

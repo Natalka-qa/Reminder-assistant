@@ -49,6 +49,12 @@ import {
   OccurrenceNotRemovableError,
   OccurrenceNotRestorableError,
 } from "@/features/scheduling/occurrence.errors";
+import {
+  NO_CLEAR_DAY_MESSAGE,
+  neutralMoveLabel,
+  neutralNotice,
+} from "@/features/cycle/cycle-messages";
+import { cyclePlanningService } from "@/features/cycle/cycle-planning.service";
 import { slotService } from "@/features/scheduling/slot.service";
 import { notificationService } from "@/features/notifications/notification.service";
 import {
@@ -434,9 +440,15 @@ async function createdReply(
         })
         .catch(() => null)
     : null;
+  // sprint-29-tasks.md S29-06 — a period is likely then. Said without
+  // naming it: the chat shows on a locked screen.
+  const cycle = await cyclePlanningService
+    .checkSaved(user.id, user.timezone, taskId, now)
+    .catch(() => null);
   const notices = [
     preview ? overlapNotice(preview.tasks, preview.busyCount) : null,
     time ? pastNotice(saved.date, time, today, nowMinutes) : null,
+    cycle ? neutralNotice(cycle) : null,
   ].filter((notice): notice is string => notice !== null);
   return {
     text: createdMessage(
@@ -455,6 +467,7 @@ async function createdReply(
       appUrl: env.AUTH_URL,
       time: time ?? null,
       recurring: saved.repeatFrequency !== "NONE",
+      unsuitable: cycle && { moveLabel: neutralMoveLabel(cycle) },
     }),
   };
 }
@@ -485,6 +498,54 @@ function repeatLabel(
     return `${interval > 1 ? `Every ${interval} days` : "Every day"}${until}`;
   }
   return `${repeatHint(repeat, saved.date, today, time) ?? "Every month"}${until}`;
+}
+
+type SavedTask = NonNullable<Awaited<ReturnType<typeof taskService.getTask>>>;
+
+/** The task as the edit form would save it, its time or day moved. */
+function savedInput(
+  user: User,
+  task: SavedTask,
+  action: Parameters<typeof shiftedTaskInput>[1],
+  now: Date,
+) {
+  const start =
+    pickCurrentOccurrence(task.occurrences, now)?.scheduledStart ?? now;
+  return shiftedTaskInput(
+    editTaskValues(task, {
+      date: formatDateInZone(start, user.timezone, "yyyy-LL-dd"),
+      time: formatTimeInZone(start, user.timezone),
+    }),
+    action,
+  );
+}
+
+/** S29-06 — "Move to …": worked out again, as the button may be old. */
+async function moveToClearDay(
+  user: User,
+  task: SavedTask,
+  now: Date,
+): Promise<boolean> {
+  if (task.recurrenceRule !== null) {
+    return (
+      (await cyclePlanningService.moveSeriesDays(
+        user.id,
+        user.timezone,
+        task.id,
+      )) > 0
+    );
+  }
+  const warning = await cyclePlanningService.checkSaved(
+    user.id,
+    user.timezone,
+    task.id,
+    now,
+  );
+  const input =
+    warning?.move && savedInput(user, task, { date: warning.move.date }, now);
+  if (!input) return false;
+  await taskService.updateTask(user.id, task.id, user.timezone, input);
+  return true;
 }
 
 // What the summary's buttons redraw it as: the day as it now stands.
@@ -827,6 +888,28 @@ async function pressButton(user: User, press: Button, now: Date) {
         await redrawSummary(user, now, chatId, messageId);
         break;
       }
+      case "cmove":
+      case "ckeep": {
+        // sprint-29-tasks.md S29-06 — then the message as the task now is.
+        const task = await taskService.getTask(user.id, id);
+        if (!task) throw new TaskNotFoundError(id);
+        if (action === "ckeep") {
+          await cyclePlanningService.keepAnyway(user.id, id);
+        } else {
+          const moved = await moveToClearDay(user, task, now);
+          if (!moved) {
+            await answerTelegramButton(callbackId, NO_CLEAR_DAY_MESSAGE);
+            return;
+          }
+        }
+        revalidateAfterChange(id);
+        const saved = await taskService.getTask(user.id, id);
+        const input = saved && savedInput(user, saved, "as-is", now);
+        if (!input) throw new TaskNotFoundError(id);
+        const reply = await createdReply(user, id, input, now);
+        await editTelegramMessage(chatId, messageId, reply.text, reply.buttons);
+        break;
+      }
       case "later1h":
       case "tomorrow": {
         // п.15 — the same window as Undo, then the task as the edit form
@@ -837,15 +920,7 @@ async function pressButton(user: User, press: Button, now: Date) {
           await answerTelegramButton(callbackId, TOO_LATE_TO_CHANGE_MESSAGE);
           return;
         }
-        const start =
-          pickCurrentOccurrence(task.occurrences, now)?.scheduledStart ?? now;
-        const input = shiftedTaskInput(
-          editTaskValues(task, {
-            date: formatDateInZone(start, user.timezone, "yyyy-LL-dd"),
-            time: formatTimeInZone(start, user.timezone),
-          }),
-          action,
-        );
+        const input = savedInput(user, task, action, now);
         if (!input) {
           await answerTelegramButton(callbackId, ALREADY_CLOSED_MESSAGE);
           return;

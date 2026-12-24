@@ -54,6 +54,7 @@ import {
   type ResolvedTaskFields,
   type TaskFieldOverrides,
 } from "@/features/tasks/new-task-fields";
+import { useCycleQuestion } from "@/components/cycle/use-cycle-question";
 import { RoseNotice, SelectRow } from "@/components/tasks/task-fields/shared";
 import {
   OverlapNotice,
@@ -444,6 +445,20 @@ export function NewTaskForm({
     });
   }
 
+  // S29-04 — asked on saving, unlike an overlap: it's easy to forget.
+  const cycleOne = useCycleQuestion({
+    state,
+    dispatch: formAction,
+    keepLabel: "Create anyway",
+    onMove: ({ date, time }) =>
+      setOverrides((current) => ({ ...current, date, time })),
+  });
+  const cycleMany = useCycleQuestion({
+    state: tasksState,
+    dispatch: tasksAction,
+    keepLabel: "Create anyway",
+  });
+
   function handleInputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // § 2 — Enter creates the task, Shift+Enter is a new line.
     if (
@@ -462,9 +477,12 @@ export function NewTaskForm({
 
   return (
     <form
-      action={parts ? tasksAction : formAction}
       onSubmit={(event) => {
-        if (!canCreate) event.preventDefault();
+        event.preventDefault();
+        if (!canCreate || pending) return;
+        (parts ? cycleMany : cycleOne).submit(
+          new FormData(event.currentTarget),
+        );
       }}
       aria-label="New task"
       className="flex w-full max-w-[560px] flex-col gap-[30px]"
@@ -821,6 +839,8 @@ export function NewTaskForm({
         cancelHref="/dashboard"
         blockedHint="Describe the task first."
       />
+      {cycleOne.dialog}
+      {cycleMany.dialog}
     </form>
   );
 }

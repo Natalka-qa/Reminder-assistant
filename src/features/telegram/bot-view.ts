@@ -154,10 +154,11 @@ export function canFixCreatedTask(
  * a time in the form does (resolveTaskFields); a new day keeps it as it
  * was. Null where the button doesn't apply (createdButtons doesn't offer
  * it either): no hour left today, or a repeating task's date.
+ * S29-06 — or onto a given day, or "as-is": what it is now.
  */
 export function shiftedTaskInput(
   values: EditTaskValues,
-  action: "later1h" | "tomorrow",
+  action: "later1h" | "tomorrow" | "as-is" | { date: string },
 ): UpdateTaskInput | null {
   let { date, time, flexibility } = values;
   if (action === "later1h") {
@@ -167,9 +168,9 @@ export function shiftedTaskInput(
     if (hours >= 23) return null;
     time = `${String(hours + 1).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
     flexibility = "FIXED";
-  } else {
+  } else if (action !== "as-is") {
     if (values.recurring) return null;
-    date = shiftDate(date, 1);
+    date = action === "tomorrow" ? shiftDate(date, 1) : action.date;
   }
   return {
     title: values.title,

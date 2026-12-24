@@ -39,6 +39,12 @@ export default function PrivacyPage() {
             address has an account.
           </li>
           <li>
+            <strong>Your cycle</strong>, only if you turn it on — the first and
+            last days of your periods, how you felt on a day if you mark it, the
+            lengths and words you set for it, and which of its questions you
+            have answered. See below.
+          </li>
+          <li>
             <strong>Reminders</strong> — when each reminder is due and whether
             it was sent.
           </li>
@@ -77,8 +83,9 @@ export default function PrivacyPage() {
         <p>
           When you create or edit a task, we ask Google when you are busy around
           that time (a day either side), so we can warn you about an overlap
-          before you save. The busy times are used for that check and then
-          discarded; they are not stored.
+          before you save. We also ask when we suggest another day for a task.
+          The busy times are used for that check and then discarded; they are
+          not stored.
         </p>
         <p>
           Reminder&apos;s use and transfer of information received from Google
@@ -118,6 +125,29 @@ export default function PrivacyPage() {
           example, how many of your evening tasks get done. They&apos;re counted
           from that history each time you open the page, only for you, and
           aren&apos;t stored or shared.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Your cycle">
+        <p>
+          This is information about your health, so it is off until you turn it
+          on in Settings → Cycle, and turning it on is your consent to us
+          keeping it. We use it only for you: to show your periods and when the
+          next one is likely, to point out what tends to repeat, and to ask
+          before you plan something on those days. All of that is worked out on
+          our own server. It isn&apos;t used for anything else, sold, or shared,
+          and people on your shared lists never see it.
+        </p>
+        <p>
+          The reminder two days ahead is off until you choose it. It says only
+          to look at your calendar, and what our Telegram bot says about a day
+          that may not suit doesn&apos;t name the reason.
+        </p>
+        <p>
+          Turning Cycle off keeps what you marked. &quot;Delete all cycle
+          data&quot; in the same place removes all of it from the app at once.
+          What you see are estimates from the days you marked: not medical
+          advice, and not a way to prevent pregnancy.
         </p>
       </LegalSection>
 

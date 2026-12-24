@@ -19,7 +19,13 @@ export function backTarget(pathname: string): string | null {
       : pathname;
 
   if (path === "/tasks/new") return "/dashboard";
-  if (path === "/inbox" || path === "/settings/day") return "/settings";
+  if (
+    path === "/inbox" ||
+    path === "/settings/day" ||
+    path === "/settings/cycle"
+  ) {
+    return "/settings";
+  }
 
   const parts = path.split("/").filter(Boolean);
   // sprint-28-tasks.md S28-04 — the yearly dates, new and one of them.

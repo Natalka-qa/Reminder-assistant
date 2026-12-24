@@ -256,6 +256,26 @@ describe("buttons", () => {
     }
   });
 
+  it("offers a better day first when the day may not suit", () => {
+    const rows = (moveLabel: string | null) =>
+      createdButtons({
+        id,
+        appUrl,
+        time: "18:00",
+        recurring: false,
+        unsuitable: { moveLabel },
+      }).inline_keyboard;
+    expect(rows("Move to Jan 11")[0]).toEqual([
+      {
+        text: "Move to Jan 11",
+        callback_data: `cmove:${id}`,
+        style: "success",
+      },
+      { text: "Keep it", callback_data: `ckeep:${id}` },
+    ]);
+    expect(rows(null)[0]).toHaveLength(1);
+  });
+
   it("offers +1 h and Tomorrow, then Undo and Open, under a new task", () => {
     expect(
       createdButtons({ id, appUrl, time: "18:00", recurring: false })

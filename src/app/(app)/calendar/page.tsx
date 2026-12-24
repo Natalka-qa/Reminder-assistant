@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { verifySession, getCurrentUser } from "@/lib/auth/dal";
 import { utcToZoned, zonedNow } from "@/lib/date";
 import { importantDateService } from "@/features/important-dates/important-date.service";
+import { cycleService } from "@/features/cycle/cycle.service";
 import { calendarService } from "@/features/scheduling/calendar.service";
 import {
   buildCalendarDays,
@@ -19,6 +21,7 @@ import {
   describeRecurrenceRule,
   parseRecurrenceRule,
 } from "@/features/recurrence/recurrence-rule";
+import { CycleHintSlot } from "@/components/cycle/cycle-hint-slot";
 import { WeekCalendar } from "@/components/calendar/week-calendar";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
 
@@ -79,15 +82,32 @@ export default async function CalendarPage({
   const params = await searchParams;
   const selected = parseDateParam(firstOf(params.date)) ?? today;
 
+  // S29-05 — may ask Google for a free day, so the page doesn't wait.
+  const hint = user && (
+    <Suspense fallback={null}>
+      <CycleHintSlot
+        userId={user.id}
+        timezone={timezone}
+        className="max-w-[560px]"
+      />
+    </Suspense>
+  );
+
   if (firstOf(params.view) === "month") {
     const [year, month] = selected.split("-").map(Number);
     const dates = monthDates(selected);
-    const [occurrences, yearlyDates] = user
+    const [occurrences, yearlyDates, cycle] = user
       ? await Promise.all([
           calendarService.getMonthOccurrences(user.id, timezone, year, month),
           importantDateService.getBetween(user.id, dates[0], dates.at(-1)!),
+          cycleService.getForCalendar(
+            user.id,
+            timezone,
+            dates[0],
+            dates.at(-1)!,
+          ),
         ])
-      : [[], []];
+      : [[], [], null];
     const { title, subtitle } = monthTitle(selected);
     return (
       <div data-layout="calendar">
@@ -105,6 +125,9 @@ export default async function CalendarPage({
           selected={selected}
           prevHref={`/calendar?view=month&date=${shiftMonth(selected, -1)}`}
           nextHref={`/calendar?view=month&date=${shiftMonth(selected, 1)}`}
+          today={today}
+          cycle={cycle}
+          hint={hint}
         />
       </div>
     );
@@ -117,12 +140,13 @@ export default async function CalendarPage({
   const busy = user
     ? calendarService.getBusy(user.id, timezone, dates)
     : Promise.resolve({ status: "off" as const });
-  const [occurrences, yearlyDates] = user
+  const [occurrences, yearlyDates, cycle] = user
     ? await Promise.all([
         calendarService.getWeekOccurrences(user.id, timezone, weekStart),
         importantDateService.getBetween(user.id, dates[0], dates.at(-1)!),
+        cycleService.getForCalendar(user.id, timezone, dates[0], dates.at(-1)!),
       ])
-    : [[], []];
+    : [[], [], null];
 
   return (
     <div data-layout="calendar">
@@ -144,6 +168,8 @@ export default async function CalendarPage({
         nowMinutes={now.hour * 60 + now.minute}
         timezone={timezone}
         busy={busy}
+        cycle={cycle}
+        hint={hint}
       />
     </div>
   );

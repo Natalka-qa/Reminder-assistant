@@ -2,6 +2,9 @@ import type { z } from "zod";
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 
+import type { PlannedTask } from "@/features/cycle/cycle-planning";
+import { formatDateInZone } from "@/lib/date";
+import { isActionableOccurrenceStatus } from "@/features/scheduling/occurrence-status";
 import { runInTransaction } from "@/lib/db/transaction";
 import { taskRepository } from "@/features/tasks/task.repository";
 import {
@@ -222,6 +225,15 @@ function plannedIntervals(
   ];
 }
 
+function localDates(
+  days: { scheduledStart: Date }[],
+  timezone: string,
+): string[] {
+  return days.map(({ scheduledStart }) =>
+    formatDateInZone(scheduledStart, timezone, "yyyy-LL-dd"),
+  );
+}
+
 type Db = PrismaClient | Prisma.TransactionClient;
 
 export const taskService = {
@@ -287,6 +299,68 @@ export const taskService = {
       external.status === "checked" ? external.busy : [],
       timezone,
     );
+  },
+
+  /** S29-04 — what a new task would put in the calendar, before it's saved. */
+  plannedNew(timezone: string, rawInput: unknown): PlannedTask {
+    const data = parseOrThrow(createTaskSchema, rawInput);
+    const rule = buildRecurrenceRule(data, data.date);
+    const time = data.time ?? null;
+    return {
+      title: data.title,
+      dates: rule
+        ? localDates(
+            initialRecurringIntervals(
+              rule,
+              data.date,
+              time,
+              data.durationMinutes,
+              timezone,
+            ),
+            timezone,
+          )
+        : [data.date],
+      time,
+      durationMinutes: data.durationMinutes,
+      series: rule !== null,
+    };
+  },
+
+  /**
+   * S29-04 — the same for an edit: null when neither the name nor the days
+   * change, so a new note or reminder asks nothing.
+   */
+  async plannedEdit(
+    userId: string,
+    taskId: string,
+    timezone: string,
+    rawInput: unknown,
+    now = new Date(),
+  ): Promise<PlannedTask | null> {
+    const data = parseOrThrow(updateTaskSchema, rawInput);
+    const task = await taskRepository.findByIdWithOccurrences(taskId, userId);
+    if (!task || !task.active) return null;
+    const planned = {
+      taskId,
+      title: data.title,
+      time: data.time ?? null,
+      durationMinutes: data.durationMinutes,
+    };
+    const renamed = data.title !== task.title;
+    if (task.recurrenceRule === null) {
+      const before = localDates(task.occurrences.slice(0, 1), timezone)[0];
+      if (!renamed && before === data.date) return null;
+      return { ...planned, dates: [data.date], series: false };
+    }
+    const plan = recurringSchedulePlan(task, data, timezone, now);
+    if (!plan && !renamed) return null;
+    const days = plan
+      ? plannedIntervals(plan)
+      : task.occurrences.filter(
+          ({ status, scheduledStart }) =>
+            isActionableOccurrenceStatus(status) && scheduledStart >= now,
+        );
+    return { ...planned, dates: localDates(days, timezone), series: true };
   },
 
   getActiveTasks(userId: string) {

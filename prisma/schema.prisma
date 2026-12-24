@@ -80,19 +80,24 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  accounts       Account[]
-  sessions       Session[]
-  tasks          Task[]
-  occurrences    TaskOccurrence[]
-  notifications  Notification[]
-  habits         Habit[]
-  taskDrafts     TaskDraft[]
-  checklists     Checklist[]
-  sharedLists    ChecklistMember[]
-  itemsAdded     ChecklistItem[]   @relation("ItemAddedBy")
-  itemsChecked   ChecklistItem[]   @relation("ItemCheckedBy")
-  itemsEdited    ChecklistItem[]   @relation("ItemEditedBy")
-  importantDates ImportantDate[]
+  accounts            Account[]
+  sessions            Session[]
+  tasks               Task[]
+  occurrences         TaskOccurrence[]
+  notifications       Notification[]
+  habits              Habit[]
+  taskDrafts          TaskDraft[]
+  checklists          Checklist[]
+  sharedLists         ChecklistMember[]
+  itemsAdded          ChecklistItem[]      @relation("ItemAddedBy")
+  itemsChecked        ChecklistItem[]      @relation("ItemCheckedBy")
+  itemsEdited         ChecklistItem[]      @relation("ItemEditedBy")
+  importantDates      ImportantDate[]
+  cycleSettings       CycleSettings?
+  periods             Period[]
+  cycleDayLogs        CycleDayLog[]
+  cycleTaskAcks       CycleTaskAck[]
+  cycleHintDismissals CycleHintDismissal[]
 }
 
 model Account {
@@ -180,6 +185,7 @@ model Task {
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   occurrences TaskOccurrence[]
   checklist   Checklist?       @relation(fields: [checklistId], references: [id], onDelete: SetNull)
+  cycleAck    CycleTaskAck?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -533,4 +539,106 @@ enum ImportantDateKind {
   BIRTHDAY
   ANNIVERSARY
   OTHER
+}
+
+// sprint-29-tasks.md — the menstrual cycle. Health data: only its owner ever
+// sees it, and it's kept in tables of its own so it can be deleted whole.
+model CycleSettings {
+  userId String @id
+
+  // Off until switched on in Settings; switching off keeps the marks.
+  enabled    Boolean @default(false)
+  // What the forecast starts from while there are few marks.
+  cycleDays  Int     @default(28)
+  periodDays Int     @default(5)
+
+  // S29-04 — what to warn about when it's planned for likely days: groups
+  // of cycle-activities.ts, and the user's own words.
+  activityGroups CycleActivityGroup[] @default([DOCTOR, WATER, BODY])
+  customWords    String[]             @default([])
+
+  // S29-06 — a neutral reminder two days ahead, off until chosen. The start
+  // of the last period it was taken up for, so one cycle brings one; and how
+  // many tries failed (0 — sent, or being sent now).
+  remindAhead    Boolean @default(false)
+  remindedFor    String?
+  remindFailures Int     @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Period {
+  id     String @id @default(cuid())
+  userId String
+
+  // The user's local "YYYY-MM-DD" (ADR-002): the first and the last day,
+  // both included; null end — not marked yet.
+  startedOn String
+  endedOn   String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, startedOn])
+}
+
+enum CycleActivityGroup {
+  DOCTOR
+  WATER
+  BODY
+  EFFORT
+  PLANS
+}
+
+// S29-04 — "Create anyway": this task isn't asked about again.
+model CycleTaskAck {
+  taskId String @id
+  userId String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// S29-05 — a question or a remark put away: "Not yet" for a couple of days,
+// "Got it" for good. The key names what it was about (cycle-hints.ts).
+model CycleHintDismissal {
+  userId String
+  key    String
+  // Shown again from this local "YYYY-MM-DD"; null — never.
+  until  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+}
+
+// How one day felt, any day of the cycle. Each is 1–3 (light to strong, low
+// to high); null — not marked.
+model CycleDayLog {
+  id     String @id @default(cuid())
+  userId String
+  // The user's local "YYYY-MM-DD".
+  date   String
+
+  flow     Int?
+  cramps   Int?
+  headache Int?
+  mood     Int?
+  energy   Int?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
 }

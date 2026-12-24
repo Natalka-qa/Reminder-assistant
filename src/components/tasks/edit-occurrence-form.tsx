@@ -13,6 +13,7 @@ import {
   type EditOverlapPreview,
 } from "@/features/tasks/actions";
 import { overlapNotice, pastNotice } from "@/features/tasks/new-task-fields";
+import { useCycleQuestion } from "@/components/cycle/use-cycle-question";
 import { RoseNotice } from "@/components/tasks/task-fields/shared";
 import {
   OverlapNotice,
@@ -125,11 +126,20 @@ export function EditOccurrenceForm({
     ? overlapNotice(oneOff.tasks, oneOff.busyCount)
     : null;
 
+  // S29-04 — the new day may be a likely period day.
+  const cycleQuestion = useCycleQuestion({
+    state,
+    dispatch: formAction,
+    keepLabel: "Save anyway",
+    onMove: ({ date }) => setFields((current) => ({ ...current, date })),
+  });
+
   return (
     <form
-      action={formAction}
       onSubmit={(event) => {
-        if (past) event.preventDefault();
+        event.preventDefault();
+        if (past || pending) return;
+        cycleQuestion.submit(new FormData(event.currentTarget));
       }}
       aria-label={`Edit ${dateLabel} only`}
       className="flex w-full max-w-[560px] flex-col gap-[30px]"
@@ -203,6 +213,7 @@ export function EditOccurrenceForm({
           hasTime ? "Pick a time still ahead." : "Pick today or a later day."
         }
       />
+      {cycleQuestion.dialog}
     </form>
   );
 }

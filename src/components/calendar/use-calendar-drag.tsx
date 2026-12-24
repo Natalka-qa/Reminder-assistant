@@ -34,6 +34,11 @@ import {
   moveLabel,
   type Now,
 } from "@/features/scheduling/calendar-drag";
+import {
+  shortDay,
+  warningText,
+  type CycleWarning,
+} from "@/features/cycle/cycle-planning";
 import { formatMinutes } from "@/features/scheduling/calendar-layout";
 import type { CalendarEvent } from "@/features/scheduling/calendar-view";
 
@@ -248,7 +253,11 @@ export function useCalendarDrag({
 
   // The ghost stays where it was dropped while this runs and while the
   // question is open, so it's clear what's being asked about.
-  function send(state: DragState, confirmed: boolean) {
+  function send(
+    state: DragState,
+    confirmed: boolean,
+    keepDespiteCycle = false,
+  ) {
     const { event, date, startMinutes, label } = state;
     startTransition(async () => {
       const result = await moveOccurrenceAction(
@@ -256,6 +265,7 @@ export function useCalendarDrag({
         date,
         formatMinutes(startMinutes),
         confirmed,
+        keepDespiteCycle,
       );
       if (result.status === "confirm") {
         setQuestion({ state, ...result });
@@ -311,9 +321,15 @@ export function useCalendarDrag({
     <MoveQuestion
       question={question}
       onMove={() => {
+        const { state, cycle } = question;
+        setQuestion(null);
+        send(state, true, cycle !== null);
+      }}
+      onMoveClear={(date) => {
         const { state } = question;
         setQuestion(null);
-        send(state, true);
+        const label = moveLabel(date, state.startMinutes, now.today);
+        send({ ...state, date, label }, true);
       }}
       onCancel={() => {
         setQuestion(null);
@@ -331,6 +347,8 @@ type Question = {
   recurring: boolean;
   overlapTitles: string[];
   overlapsGoogle: boolean;
+  /** S29-04. */
+  cycle: CycleWarning | null;
 };
 
 /**
@@ -341,13 +359,18 @@ type Question = {
 function MoveQuestion({
   question,
   onMove,
+  onMoveClear,
   onCancel,
 }: {
   question: Question;
   onMove: () => void;
+  /** To the clear day offered instead. */
+  onMoveClear: (date: string) => void;
   onCancel: () => void;
 }) {
-  const { state } = question;
+  const { state, cycle } = question;
+  const clearDay = cycle?.move?.date;
+  const warning = cycle && warningText(cycle);
   const lines = [
     question.otherDay
       ? question.recurring
@@ -360,6 +383,7 @@ function MoveQuestion({
     question.overlapsGoogle
       ? "It overlaps busy time in your Google Calendar."
       : null,
+    ...(warning ? [`${warning.title}.`, ...warning.lines] : []),
   ].filter((line): line is string => line !== null);
   return (
     <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
@@ -374,9 +398,20 @@ function MoveQuestion({
             ))}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        {/* Three answers don't fit side by side. */}
+        <AlertDialogFooter className={clearDay && "sm:flex-col-reverse"}>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onMove}>Move</AlertDialogAction>
+          {clearDay && (
+            <AlertDialogAction
+              variant="secondary"
+              onClick={() => onMoveClear(clearDay)}
+            >
+              Move to {shortDay(clearDay)} instead
+            </AlertDialogAction>
+          )}
+          <AlertDialogAction onClick={onMove}>
+            {cycle ? "Move anyway" : "Move"}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
